@@ -1,18 +1,52 @@
 import { Locale, getT } from './i18n';
 import { escapeHtml, getSafeLocale } from './security';
 
+/**
+ * GitChi design tokens + component classes.
+ * Pages should use these classes instead of inline styles so that
+ * theming (light/dark) and responsive behaviour live in one place.
+ */
 export const SHARED_STYLE = `
 :root {
+  color-scheme: light;
+  /* Surfaces */
   --canvas: #ffffff;
-  --primary: #ff385c;
-  --primary-active: #e00b41;
+  --surface-soft: #f7f7f7;
+  --surface-strong: #f2f2f2;
+  --surface-raised: #ffffff;
+  /* Text */
   --ink: #222222;
   --body: #3f3f3f;
   --muted: #6a6a6a;
+  /* Lines */
   --hairline: #dddddd;
   --hairline-soft: #ebebeb;
-  --surface-soft: #f7f7f7;
-  --surface-strong: #f2f2f2;
+  /* Brand */
+  --primary: #ff385c;
+  --primary-active: #e00b41;
+  --on-primary: #ffffff;
+  /* Semantic */
+  --success: #0f9d58;
+  --success-soft: rgba(15, 157, 88, 0.1);
+  --warning: #d97706;
+  --warning-soft: rgba(217, 119, 6, 0.1);
+  --danger: #c13515;
+  --danger-soft: rgba(193, 53, 21, 0.08);
+  --danger-line: rgba(193, 53, 21, 0.25);
+  --info: #2563eb;
+  --info-soft: rgba(37, 99, 235, 0.1);
+  --neutral: #64748b;
+  --neutral-soft: rgba(100, 116, 139, 0.12);
+  /* Stats */
+  --stat-food: #e67e22;
+  --stat-happy: #d4a106;
+  --stat-xp: var(--primary);
+  --track: #eeeeee;
+  /* Shape */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
   --shadow: rgba(0, 0, 0, 0.02) 0 0 0 1px, rgba(0, 0, 0, 0.04) 0 2px 6px, rgba(0, 0, 0, 0.1) 0 4px 8px;
 }
 
@@ -29,6 +63,9 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+a { color: inherit; }
+
+/* ---------- Header ---------- */
 header {
   background: var(--canvas);
   border-bottom: 1px solid var(--hairline);
@@ -40,6 +77,7 @@ header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 1rem;
 }
 
 .logo {
@@ -51,24 +89,25 @@ header {
   align-items: center;
   gap: 0.5rem;
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
-nav {
-  display: flex;
-  gap: 2rem;
-  align-items: center;
-}
+nav { display: flex; gap: 2rem; align-items: center; }
+nav form { display: inline; }
 
-nav a {
+.nav-link {
   color: var(--ink);
   text-decoration: none;
   font-weight: 600;
   font-size: 0.9rem;
   transition: color 0.2s;
+  white-space: nowrap;
 }
+.nav-link:hover { color: var(--muted); }
+.nav-link[aria-current="page"] { text-decoration: underline; text-underline-offset: 6px; }
+.lang-short { display: none; }
 
-nav a:hover { color: var(--muted); }
-
+/* ---------- Layout ---------- */
 main {
   flex: 1;
   max-width: 1080px;
@@ -77,71 +116,114 @@ main {
   padding: 4rem 1.5rem;
 }
 
-.glass-card {
-  background: var(--canvas);
+.stack { display: flex; flex-direction: column; gap: 2rem; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; }
+.grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+.row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.center { text-align: center; }
+
+/* ---------- Typography ---------- */
+h1 { font-size: 2rem; margin-bottom: 1rem; font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.25rem; color: var(--ink); margin-bottom: 1rem; font-weight: 600; }
+h3 { font-size: 1.05rem; color: var(--ink); margin-bottom: 0.5rem; font-weight: 600; }
+.lead { font-size: 1.25rem; color: var(--muted); max-width: 600px; margin: 0 auto 3rem; }
+.muted { color: var(--muted); }
+.text-sm { font-size: 0.9rem; }
+.text-xs { font-size: 0.8rem; }
+.eyebrow { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.page-intro { color: var(--muted); margin-bottom: 2rem; }
+
+/* ---------- Cards ---------- */
+.card {
+  background: var(--surface-raised);
   border: 1px solid var(--hairline);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   padding: 2rem;
   transition: box-shadow 0.2s ease-in-out;
 }
+.card:hover { box-shadow: var(--shadow); }
+.card--soft { border-color: var(--hairline-soft); }
+.card--plain { border: none; }
+.card--plain:hover { box-shadow: none; }
+.card--hero { padding: 4rem 2rem; text-align: center; }
+.card--lg { padding: 3rem; }
+.card--danger { border-color: var(--danger-line); }
+.card--danger h2 { color: var(--danger); font-size: 1.1rem; }
 
-.glass-card:hover {
-  box-shadow: var(--shadow);
+.panel {
+  padding: 1.25rem;
+  background: var(--surface-soft);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
 }
 
-h1 { 
-  font-size: 2rem; 
-  margin-bottom: 1rem; 
-  font-weight: 700; 
-  letter-spacing: -0.02em;
-}
+.divider { border: none; border-top: 1px solid var(--hairline); margin: 2rem 0; }
 
-h2 { 
-  font-size: 1.3rem; 
-  color: var(--ink); 
-  margin-bottom: 1.5rem; 
-  font-weight: 600;
-}
-
+/* ---------- Buttons ---------- */
 .btn {
   background: var(--primary);
-  color: white;
-  border: none;
+  color: var(--on-primary);
+  border: 1px solid transparent;
   padding: 10px 24px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-weight: 600;
   font-size: 1rem;
+  font-family: inherit;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 0.2s, border-color 0.2s;
   text-decoration: none;
   display: inline-block;
   text-align: center;
   line-height: 24px;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--primary-active); }
+.btn-secondary { background: var(--canvas); border-color: var(--ink); color: var(--ink); }
+.btn-secondary:hover { background: var(--surface-soft); }
+.btn-ghost { background: transparent; border-color: var(--hairline); color: var(--ink); }
+.btn-ghost:hover { background: var(--surface-soft); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #a32a0f; }
+.btn-danger-soft { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-line); }
+.btn-danger-soft:hover { background: rgba(193, 53, 21, 0.14); }
+.btn-sm { padding: 0.4rem 0.8rem; font-size: 0.9rem; line-height: 1.4; }
+.btn-block { width: 100%; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-icon {
+  background: none; border: none; cursor: pointer; color: var(--muted);
+  font-size: 1.25rem; line-height: 1; padding: 0.25rem; font-family: inherit;
 }
 
-.btn:hover {
-  background: var(--primary-active);
+/* ---------- Badges ---------- */
+.badge {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.25rem 0.75rem; border-radius: var(--radius-full);
+  font-size: 0.85rem; font-weight: 700; border: 1px solid currentColor; white-space: nowrap;
+}
+.badge--easy, .badge--on { color: var(--success); background: var(--success-soft); }
+.badge--normal { color: var(--info); background: var(--info-soft); }
+.badge--hard { color: var(--danger); background: var(--danger-soft); }
+.badge--off { color: var(--neutral); background: var(--neutral-soft); }
+.badge-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pill {
+  font-size: 0.8rem; color: var(--muted); background: var(--surface-soft);
+  padding: 0.25rem 0.75rem; border-radius: var(--radius-full); border: 1px solid var(--hairline);
 }
 
-.btn-secondary {
-  background: white;
-  border: 1px solid var(--ink);
-  color: var(--ink);
-}
-
-.btn-secondary:hover {
-  background: var(--surface-soft);
-}
+/* ---------- Forms ---------- */
+label.form-label { display: block; margin-bottom: 0.5rem; font-weight: 600; }
 
 input, select {
   width: 100%;
   padding: 14px 12px;
   background: var(--canvas);
   border: 1px solid var(--hairline);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--ink);
   margin-bottom: 1.25rem;
   font-size: 1rem;
+  font-family: inherit;
   outline: none;
   transition: border 0.2s;
 }
@@ -157,105 +239,125 @@ a:focus-visible, button:focus-visible, summary:focus-visible, .code-snippet:focu
   border-radius: 6px;
 }
 
-details > summary { list-style: none; }
+details > summary { list-style: none; cursor: pointer; }
 details > summary::-webkit-details-marker { display: none; }
-.summary-arrow { display: inline-block; transition: transform 0.2s; transform: rotate(-90deg); }
+.summary-arrow { display: inline-block; transition: transform 0.2s; transform: rotate(-90deg); font-size: 0.8em; opacity: 0.5; }
 details[open] > summary .summary-arrow { transform: rotate(0deg); }
+.summary-link { color: var(--muted); font-size: 0.9rem; font-weight: 600; }
 
-footer {
-  text-align: center;
-  padding: 3rem;
-  color: var(--muted);
-  font-size: 0.875rem;
-  border-top: 1px solid var(--hairline);
-  background: var(--canvas);
+/* ---------- Activity ---------- */
+.activity-list { display: flex; flex-direction: column; gap: 0.75rem; }
+.activity-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 1rem; background: var(--surface-soft);
+  border-radius: var(--radius-md); border: 1px solid var(--hairline);
 }
+.activity-main { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.activity-icon { font-size: 1.5rem; flex-shrink: 0; }
+.activity-title { font-weight: 600; color: var(--ink); }
+.activity-sub { font-size: 0.85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-meta { text-align: right; flex-shrink: 0; }
+.activity-deltas { font-weight: 700; font-size: 0.9rem; display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; }
+.activity-time { font-size: 0.8rem; color: var(--muted); }
+.delta-xp { color: var(--stat-xp); }
+.delta-food { color: var(--stat-food); }
+.delta-happy { color: var(--stat-happy); }
 
-/* Custom Utilities */
+/* ---------- Table ---------- */
+.table { width: 100%; border-collapse: collapse; font-size: 1rem; }
+.table th, .table td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+.table .reward { color: var(--primary); font-weight: 600; }
+.table-wrap { overflow-x: auto; }
+
+/* ---------- Snippet ---------- */
 .code-snippet {
   background: var(--surface-soft);
   border: 1px solid var(--hairline);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 1rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.9rem;
   color: var(--primary);
   word-break: break-all;
   margin: 1rem 0;
-  cursor: pointer;
 }
 
-.code-snippet:hover { background: var(--surface-strong); }
-
+/* ---------- Steps ---------- */
 .guide-step { display: flex; gap: 1rem; margin-bottom: 1.5rem; align-items: flex-start; }
-.step-number { 
+.guide-steps { margin-top: 1.5rem; padding-left: 0.5rem; border-left: 2px solid var(--hairline); }
+.step-number {
   border: 1px solid var(--hairline);
-  color: var(--ink); 
-  width: 28px; 
-  height: 28px; 
-  border-radius: 50%; 
-  display: flex; 
-  align-items: center; 
-  justify-content: center; 
-  font-weight: 600; 
-  flex-shrink: 0; 
-  font-size: 0.9rem;
+  color: var(--ink);
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 600; flex-shrink: 0; font-size: 0.9rem;
 }
 
-/* Mobile Responsive Optimization */
+/* ---------- Difficulty tiles ---------- */
+.diff-tile { padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid currentColor; }
+.diff-tile--easy { color: var(--success); background: var(--success-soft); }
+.diff-tile--normal { color: var(--info); background: var(--info-soft); }
+.diff-tile--hard { color: var(--danger); background: var(--danger-soft); }
+.diff-tile-title { font-weight: 800; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; }
+.diff-tile-desc { font-size: 0.9rem; color: var(--muted); }
+
+/* ---------- Pet card image ---------- */
+.pet-hero { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.pet-card-img { border-radius: var(--radius-lg); width: 100%; max-width: 420px; box-shadow: var(--shadow); }
+
+footer {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  border-top: 1px solid var(--hairline);
+  background: var(--canvas);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 960px) {
+  header { padding: 0 1.5rem; }
+  nav { gap: 1.25rem; }
+}
+
 @media (max-width: 768px) {
-  header {
-    padding: 1rem;
-    height: auto;
-    flex-direction: column;
-    gap: 1rem;
-  }
-  nav {
-    gap: 1rem;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  main {
-    padding: 2rem 1rem;
-  }
-  .glass-card {
-    padding: 1.25rem !important;
-  }
+  header { padding: 0 1rem; height: 64px; }
+  .logo { font-size: 1.2rem; }
+  nav { gap: 0.75rem; }
+  .lang-full { display: none; }
+  .lang-short { display: inline; }
+  main { padding: 2rem 1rem; }
+  .card, .card--lg { padding: 1.25rem; }
+  .card--hero { padding: 2.5rem 1.25rem; }
   h1 { font-size: 1.5rem; }
-  h2 { font-size: 1.2rem; }
-  
-  [style*="grid-template-columns"] {
-    grid-template-columns: 1fr !important;
-    gap: 1rem !important;
-  }
-  
-  [style*="display: flex"] {
-    flex-wrap: wrap;
-  }
-  
-  table {
-    display: block;
-    width: 100%;
-    overflow-x: auto;
-    white-space: nowrap;
-  }
-  th, td {
-    padding: 0.75rem 0.5rem !important;
-    font-size: 0.9rem;
-  }
-  
-  .code-snippet {
-    padding: 0.75rem;
-    font-size: 0.8rem;
-    word-break: break-word;
-  }
+  h2 { font-size: 1.15rem; }
+  .lead { font-size: 1.05rem; margin-bottom: 2rem; }
+  .grid-2 { grid-template-columns: 1fr; gap: 1rem; }
+  .stack { gap: 1.25rem; }
+  .table th, .table td { padding: 0.75rem 0.5rem; font-size: 0.9rem; }
+  .code-snippet { padding: 0.75rem; font-size: 0.8rem; }
+  .activity-item { align-items: flex-start; }
+}
+
+@media (max-width: 420px) {
+  .nav-guide { display: none; }
 }
 `;
 
-export function renderLayout(title: string, content: string, user?: { username: string }, locale: Locale = 'ko'): string {
+export type NavKey = 'home' | 'dashboard' | 'guide' | 'onboarding';
+
+export function renderLayout(
+  title: string,
+  content: string,
+  user?: { username: string },
+  locale: Locale = 'ko',
+  active?: NavKey,
+): string {
   const safeLocale = getSafeLocale(locale);
   const t = getT(safeLocale);
-  
+  const current = (key: NavKey) => (active === key ? ' aria-current="page"' : '');
+  const otherLocale = safeLocale === 'ko' ? 'en' : 'ko';
+
   return `
 <!DOCTYPE html>
 <html lang="${safeLocale}">
@@ -271,20 +373,18 @@ export function renderLayout(title: string, content: string, user?: { username: 
 <body>
     <header>
         <a href="/" class="logo">👾 GitChi</a>
-        <nav>
-            ${user ? `
-                <a href="/dashboard">${t('nav_dashboard')}</a>
-            ` : ''}
-            <a href="/guide">${t('nav_guide')}</a>
-            <a href="/api/locale?lang=${safeLocale === 'ko' ? 'en' : 'ko'}" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 0.9rem;">
-                ${safeLocale === 'ko' ? '🌐 English' : '🌐 한국어'}
+        <nav aria-label="Main">
+            ${user ? `<a href="/dashboard" class="nav-link"${current('dashboard')}>${t('nav_dashboard')}</a>` : ''}
+            <a href="/guide" class="nav-link nav-guide"${current('guide')}>${t('nav_guide')}</a>
+            <a href="/api/locale?lang=${otherLocale}" class="btn btn-secondary btn-sm" lang="${otherLocale}" aria-label="${otherLocale === 'en' ? 'Switch to English' : '한국어로 보기'}">
+                🌐 <span class="lang-full">${otherLocale === 'en' ? 'English' : '한국어'}</span><span class="lang-short">${otherLocale.toUpperCase()}</span>
             </a>
             ${user ? `
-                <form action="/auth/logout" method="POST" style="display: inline;">
-                    <button type="submit" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 0.9rem;">${t('nav_logout')}</button>
+                <form action="/auth/logout" method="POST">
+                    <button type="submit" class="btn btn-ghost btn-sm">${t('nav_logout')}</button>
                 </form>
             ` : `
-                <a href="/auth/login" class="btn">${t('nav_login')}</a>
+                <a href="/auth/login" class="btn btn-sm">${t('nav_login')}</a>
             `}
         </nav>
     </header>
@@ -292,7 +392,7 @@ export function renderLayout(title: string, content: string, user?: { username: 
         ${content}
     </main>
     <footer>
-        &copy; ${new Date().getFullYear()} GitChi Project • Powered by Cloudflare Workers & D1
+        &copy; ${new Date().getFullYear()} GitChi Project • Powered by Cloudflare Workers &amp; D1
     </footer>
 </body>
 </html>
