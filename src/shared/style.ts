@@ -372,6 +372,11 @@ details[open] > summary .summary-arrow { transform: rotate(0deg); }
 .stage-dot-label { font-size: 0.7rem; color: var(--muted); }
 .stage-dot.is-current .stage-dot-label { color: var(--ink); font-weight: 700; }
 
+/* ---------- Tips ---------- */
+.tips-card { background: var(--warning-soft); border: 1px solid rgba(217, 119, 6, 0.25); border-radius: var(--radius-md); padding: 1rem 1.25rem; margin-bottom: 2.5rem; }
+.tips-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.75rem 1.5rem; margin-top: 0.9rem; }
+.tips-list li { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.875rem; color: var(--body); line-height: 1.45; }
+
 footer {
   text-align: center;
   padding: 3rem 1rem;
@@ -405,7 +410,11 @@ footer {
   .stack { gap: 1.25rem; }
   .table th, .table td { padding: 0.75rem 0.5rem; font-size: 0.9rem; }
   .code-snippet { padding: 0.75rem; font-size: 0.8rem; }
-  .activity-item { align-items: flex-start; }
+  .activity-item { flex-direction: column; align-items: stretch; gap: 0.5rem; }
+  .activity-meta { text-align: left; display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; padding-left: 2.5rem; }
+  .activity-deltas { justify-content: flex-start; }
+  .btn { white-space: normal; }
+  .panel.row-between > form, .panel.row-between > form .btn { width: 100%; }
 }
 
 @media (max-width: 420px) {

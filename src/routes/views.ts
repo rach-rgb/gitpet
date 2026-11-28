@@ -239,6 +239,15 @@ viewsRouter.get('/dashboard', async (c) => {
                     ${statusPanel}
                 </div>
 
+                <details id="tips" class="tips-card" open>
+                    <summary class="row-between">
+                        <h2 class="row" style="margin: 0; font-size: 1.05rem;"><span class="summary-arrow" aria-hidden="true">▼</span> 💡 ${t('tips_title')}</h2>
+                    </summary>
+                    <ul class="tips-list">
+                        ${suggestions.map((s) => `<li><span aria-hidden="true">${s.icon}</span><span>${escapeHtml(s.text)}</span></li>`).join('')}
+                    </ul>
+                </details>
+
                 <details open>
                     <summary class="row-between" style="margin-bottom: 1.5rem;">
                         <h2 class="row" style="margin: 0;"><span class="summary-arrow" aria-hidden="true">▼</span> ${t('dash_activity')}</h2>
@@ -304,24 +313,6 @@ viewsRouter.get('/dashboard', async (c) => {
             </section>
         </div>
 
-        <aside id="tips-box" class="tips-box" role="dialog" aria-labelledby="tips-title">
-            <div class="row-between" style="margin-bottom: 0.75rem; flex-wrap: nowrap;">
-                <strong id="tips-title">💡 ${t('tips_title')}</strong>
-                <button type="button" class="btn-icon" onclick="closeTips()" aria-label="${t('tips_close')}">&times;</button>
-            </div>
-            <ul class="tips-list">
-                ${suggestions.map((s) => `<li><span aria-hidden="true">${s.icon}</span><span>${escapeHtml(s.text)}</span></li>`).join('')}
-            </ul>
-        </aside>
-        <style>
-            .tips-box { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 200; width: min(360px, calc(100vw - 2rem)); background: var(--surface-raised); border: 1px solid var(--hairline); border-radius: 16px; box-shadow: var(--shadow); padding: 1.25rem 1.25rem 1rem; animation: tips-in 0.35s ease-out; }
-            .tips-list { list-style: none; display: flex; flex-direction: column; gap: 0.6rem; }
-            .tips-list li { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.875rem; color: var(--body); line-height: 1.45; }
-            @keyframes tips-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-            .tips-box.hide { opacity: 0; transform: translateY(12px); transition: opacity 0.2s, transform 0.2s; pointer-events: none; }
-            @media (max-width: 768px) { .tips-box { right: 1rem; bottom: 1rem; } }
-        </style>
-
         <script>
             (function formatLocalTimes() {
                 const fmt = new Intl.DateTimeFormat(document.documentElement.lang, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -330,11 +321,16 @@ viewsRouter.get('/dashboard', async (c) => {
                     if (!isNaN(d.getTime())) el.textContent = fmt.format(d);
                 });
             })();
-            function closeTips() {
-                const box = document.getElementById('tips-box');
-                box.classList.add('hide');
-                setTimeout(() => box.remove(), 200);
-            }
+            (function rememberTipsState() {
+                const tips = document.getElementById('tips');
+                if (!tips) return;
+                try {
+                    if (localStorage.getItem('gitchi.tipsCollapsed') === '1') tips.removeAttribute('open');
+                    tips.addEventListener('toggle', () => {
+                        try { localStorage.setItem('gitchi.tipsCollapsed', tips.open ? '0' : '1'); } catch (e) {}
+                    });
+                } catch (e) {}
+            })();
             function copySnippet() {
                 const text = document.getElementById('snippet').innerText.trim();
                 navigator.clipboard.writeText(text).then(() => {
