@@ -65,7 +65,7 @@ app.get('/auth/callback', async (c) => {
         });
 
         const pet = await db.fetchPet(user.userId);
-        return c.redirect(pet ? '/dashboard' : '/onboarding');
+        return c.redirect(pet ? `/dashboard${allowPrivate ? '?notice=private_on' : ''}` : '/onboarding');
     } catch (error) {
         console.error('OAuth Error:', error);
         return c.json({ error: 'OAuth exchange failed' }, 502);

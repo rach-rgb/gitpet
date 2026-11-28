@@ -140,7 +140,7 @@ debugApp.get('/', async (c) => {
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 3rem;">
                 <!-- Live Preview -->
-                <div class="glass-card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; min-height: 400px;">
+                <div class="card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; min-height: 400px;">
                     <h3 style="margin-bottom: 1.5rem; color: var(--text-muted); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.1em;">Live Card Preview</h3>
                     ${pet ? `
                         <img src="/debug/card?t=${Date.now()}" style="width: 100%; max-width: 420px; border-radius: 1rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);" />
@@ -151,7 +151,7 @@ debugApp.get('/', async (c) => {
                 </div>
 
                 <!-- Control Panel -->
-                <div class="glass-card" style="padding: 2rem;">
+                <div class="card" style="padding: 2rem;">
                     <h3 style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem;">Control Panel</h3>
                     
                     <section style="margin-bottom: 2rem;">
