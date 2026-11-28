@@ -296,7 +296,18 @@ viewsRouter.get('/dashboard', async (c) => {
                     </summary>
                     ${activities.length > 0
                         ? `<ul class="activity-list" style="list-style: none;">${activities.map(renderActivity).join('')}</ul>`
-                        : `<p class="muted text-sm">${t('dash_no_activity')}</p>`}
+                        : `
+                        <div class="empty-state">
+                            <h3>${pet.stage === 0 ? t('empty_egg_title') : t('empty_title')}</h3>
+                            <p class="muted text-sm">${t('empty_desc')}</p>
+                            <ol class="empty-steps">
+                                <li><span aria-hidden="true">📦</span> ${t('empty_step_push')} <span class="reward-chip">+${REWARDS.push.xp} XP</span></li>
+                                <li><span aria-hidden="true">🔀</span> ${t('empty_step_pr')} <span class="reward-chip">+${REWARDS.prOpened.xp} XP</span></li>
+                                <li><span aria-hidden="true">🎫</span> ${t('empty_step_issue')} <span class="reward-chip">+${REWARDS.issueClosed.xp} XP</span></li>
+                            </ol>
+                            ${user.allowPrivateRepos ? '' : `<p class="muted text-xs">🔒 ${t('empty_private_hint')}</p>`}
+                            <a href="/guide" class="btn btn-ghost btn-sm" style="margin-top: 1rem;">${t('empty_cta')} →</a>
+                        </div>`}
                 </details>
 
                 <hr class="divider" />

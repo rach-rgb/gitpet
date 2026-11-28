@@ -298,6 +298,11 @@ details[open] > summary .summary-arrow { transform: rotate(0deg); }
 .delta-food { color: var(--stat-food); }
 .delta-happy { color: var(--stat-happy); }
 
+.empty-state { padding: 1.5rem; border: 1.5px dashed var(--hairline); border-radius: var(--radius-md); background: var(--surface-soft); }
+.empty-steps { list-style: none; display: grid; gap: 0.5rem; margin: 1rem 0; }
+.empty-steps li { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; font-size: 0.95rem; }
+.reward-chip { font-size: 0.75rem; font-weight: 700; color: var(--primary); background: rgba(255, 56, 92, 0.1); padding: 0.1rem 0.5rem; border-radius: var(--radius-full); }
+
 /* ---------- Table ---------- */
 .table { width: 100%; border-collapse: collapse; font-size: 1rem; }
 .table th, .table td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--hairline); vertical-align: top; }
