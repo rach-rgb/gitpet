@@ -12,12 +12,32 @@ import { traitSprites } from '../sprites';
  * Basic SVG renderer for the Pet card.
  * Adheres to .agent/clean-code.md conventions.
  */
-export function renderPetCard(pet: Pet, dashboardUrl?: string): string {
+const CARD_TEXT = {
+  en: {
+    fullness: 'Fullness', happiness: 'Happiness', noPet: 'No Pet Found',
+    egg: 'Egg', youngling: 'Youngling',
+    states: { healthy: 'HEALTHY', hungry: 'HUNGRY', sad: 'SAD', dormant: 'ASLEEP', neutral: 'OK' },
+    traits: { lone_coder: 'Lone Coder', collaborator: 'Collaborator', craftsman: 'Craftsman', architect: 'Architect', sprinter: 'Sprinter' },
+    difficulty: { easy: 'EASY', normal: 'NORMAL', hard: 'HARD' },
+  },
+  ko: {
+    fullness: '포만감', happiness: '행복도', noPet: '펫을 찾을 수 없어요',
+    egg: '알', youngling: '해츨링',
+    states: { healthy: '건강', hungry: '배고픔', sad: '우울', dormant: '잠듦', neutral: '보통' },
+    traits: { lone_coder: '론 코더', collaborator: '협업가', craftsman: '장인', architect: '설계자', sprinter: '스프린터' },
+    difficulty: { easy: '쉬움', normal: '보통', hard: '어려움' },
+  },
+} as const;
+
+export type CardLocale = keyof typeof CARD_TEXT;
+
+export function renderPetCard(pet: Pet, dashboardUrl?: string, locale: CardLocale = 'en'): string {
+  const L = CARD_TEXT[locale] ?? CARD_TEXT.en;
   const { name, hunger, happiness, xp, difficulty, stage, trait, isDormant } = pet;
   const level = Math.floor(Math.sqrt(xp / 10));
   const safeName = escapeHtml(name);
-  const safeDifficulty = escapeHtml(String(difficulty).toUpperCase());
-  const safeTrait = escapeHtml(trait || (stage === 0 ? 'Egg' : 'Youngling'));
+  const safeDifficulty = escapeHtml(L.difficulty[difficulty] ?? String(difficulty).toUpperCase());
+  const safeTrait = escapeHtml(trait ? (L.traits[trait] ?? trait) : (stage === 0 ? L.egg : L.youngling));
   const safeDashboardUrl = dashboardUrl ? escapeHtml(dashboardUrl) : undefined;
   const safeHunger = Math.max(0, Math.min(100, Number(hunger) || 0));
   const safeHappiness = Math.max(0, Math.min(100, Number(happiness) || 0));
@@ -80,16 +100,16 @@ export function renderPetCard(pet: Pet, dashboardUrl?: string): string {
         
         <!-- Stats Bars -->
         <g transform="translate(0, 50)">
-          <text y="0" class="stat-text">Fullness</text>
+          <text y="0" class="stat-text">${L.fullness}</text>
           <rect y="5" width="180" height="10" rx="5" fill="#f1f5f9" />
           <rect y="5" width="${safeHunger * 1.8}" height="10" rx="5" fill="${getStatColor(safeHunger)}" />
           
-          <text y="35" class="stat-text">Happiness</text>
+          <text y="35" class="stat-text">${L.happiness}</text>
           <rect y="40" width="180" height="10" rx="5" fill="#f1f5f9" />
           <rect y="40" width="${safeHappiness * 1.8}" height="10" rx="5" fill="${getStatColor(safeHappiness)}" />
         </g>
         
-        <text x="0" y="165" class="footer-text">GitChi • ${safeTrait} • ${state.toUpperCase()} • ${safeXp} XP</text>
+        <text x="0" y="165" class="footer-text">GitChi • ${safeTrait} • ${L.states[state]} • ${safeXp} XP</text>
       </g>
   `;
 
@@ -103,11 +123,12 @@ export function renderPetCard(pet: Pet, dashboardUrl?: string): string {
 /**
  * Renders a placeholder card when no pet is found.
  */
-export function renderPlaceholderCard(): string {
+export function renderPlaceholderCard(locale: CardLocale = 'en'): string {
+  const L = CARD_TEXT[locale] ?? CARD_TEXT.en;
   return `
     <svg width="400" height="160" viewBox="0 0 400 160" xmlns="http://www.w3.org/2000/svg">
       <rect width="400" height="160" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
-      <text x="200" y="85" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="600" fill="#64748b" text-anchor="middle">No Pet Found</text>
+      <text x="200" y="85" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="600" fill="#64748b" text-anchor="middle">${L.noPet}</text>
     </svg>
   `.trim();
 }

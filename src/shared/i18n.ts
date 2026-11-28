@@ -90,6 +90,24 @@ export const translations = {
     dash_private_status_off: "사용 안 함 (Public 활동만 추적)",
     dash_btn_private_on: "Private 추적 켜기 (GitHub 재인증)",
     dash_btn_private_off: "Private 추적 끄기",
+    ev_push: "Push",
+    ev_pr: "Pull Request",
+    ev_review: "코드 리뷰",
+    ev_comment: "코멘트",
+    ev_create: "저장소 생성",
+    ev_fork: "포크",
+    ev_issue: "이슈",
+    ev_evolution: "진화!",
+    ev_streak: "스트릭 보너스",
+    ev_other: "활동",
+    ev_evolved_to: "{stage} 단계로 진화했어요",
+    ev_streak_note: "{n}일 연속 활동",
+    stat_food: "포만감",
+    stat_happy: "행복도",
+    confirm_reset: "정말 펫을 다시 시작할까요? 현재 펫과 활동 기록이 사라집니다.",
+    confirm_retire: "펫을 은퇴시킬까요? 명예의 전당에 기록되고 새 펫을 입양할 수 있어요.",
+    onboard_name_placeholder: "예: 옥토캣",
+    alt_pet_card: "{name}의 GitChi 펫 카드",
     tips_title: "오늘의 펫 돌보기 팁",
     tips_close: "닫기"
   },
@@ -182,11 +200,34 @@ export const translations = {
     dash_private_status_off: "Inactive (public activity only)",
     dash_btn_private_on: "Enable Private Tracking (GitHub re-auth)",
     dash_btn_private_off: "Disable Private Tracking",
+    ev_push: "Push",
+    ev_pr: "Pull Request",
+    ev_review: "Code Review",
+    ev_comment: "Comment",
+    ev_create: "Repository Created",
+    ev_fork: "Fork",
+    ev_issue: "Issue",
+    ev_evolution: "Evolution!",
+    ev_streak: "Streak Bonus",
+    ev_other: "Activity",
+    ev_evolved_to: "Evolved to stage {stage}",
+    ev_streak_note: "{n}-day streak",
+    stat_food: "Fullness",
+    stat_happy: "Happiness",
+    confirm_reset: "Really restart your pet? The current pet and its activity log will be removed.",
+    confirm_retire: "Retire your pet? It will be recorded in the Hall of Fame and you can adopt a new one.",
+    onboard_name_placeholder: "E.g. Octocat",
+    alt_pet_card: "GitChi pet card for {name}",
     tips_title: "Pet Care Tips",
     tips_close: "Close"
   }
 };
 
+export type TKey = keyof typeof translations['ko'];
+
 export function getT(locale: Locale) {
-  return (key: keyof typeof translations['ko']) => translations[locale][key] || translations.en[key];
+  return (key: TKey, vars?: Record<string, string | number>) => {
+    const msg: string = translations[locale][key] || translations.en[key];
+    return vars ? msg.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? '')) : msg;
+  };
 }

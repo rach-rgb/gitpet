@@ -10,9 +10,6 @@ import { getCookie } from 'hono/cookie';
 import { buildSuggestions } from '../pet/suggestions';
 import { REWARDS, STREAK_BONUS_EVERY } from '../pet/rewards';
 
-const fillT = (msg: string, vars: Record<string, number | string>) =>
-    msg.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
-
 export const viewsRouter = new Hono<{ Bindings: Bindings }>({ strict: false });
 
 // Helper to determine locale from request
@@ -97,6 +94,23 @@ viewsRouter.get('/dashboard', async (c) => {
         return '⚡';
     };
 
+    const getEventName = (type: string): string => {
+        switch (type) {
+            case 'PushEvent': return t('ev_push');
+            case 'PullRequestEvent': return t('ev_pr');
+            case 'PullRequestReviewEvent': return t('ev_review');
+            case 'PullRequestReviewCommentEvent':
+            case 'IssueCommentEvent': return t('ev_comment');
+            case 'CreateEvent': return t('ev_create');
+            case 'ForkEvent': return t('ev_fork');
+            case 'IssuesEvent': return t('ev_issue');
+            case 'evolution': return t('ev_evolution');
+            case 'streak_bonus': return t('ev_streak');
+            default: return t('ev_other');
+        }
+    };
+    const stageName = (stage: number) => t((['stage0_name', 'stage1_name', 'stage2_name', 'stage3_name', 'stage4_name'] as const)[Math.max(0, Math.min(4, stage))]);
+
     const suggestions = buildSuggestions(pet, locale, now);
 
     return c.html(renderLayout(t('nav_dashboard'), `
@@ -105,7 +119,7 @@ viewsRouter.get('/dashboard', async (c) => {
                 <a href="/guide" style="color: var(--muted); font-size: 0.9rem; text-decoration: underline; font-weight: 500;">${t('nav_guide')}</a>
             </div>
             <div style="display: flex; flex-direction: column; align-items: center; margin-bottom: 3rem;">
-                <img src="/api/card/${usernamePath}?t=${Date.now()}" alt="Pet Card" style="border-radius: 14px; width: 100%; max-width: 420px; box-shadow: var(--shadow); margin-bottom: 1rem;"/>
+                <img src="/api/card/${usernamePath}?lang=${locale}&t=${Date.now()}" alt="${escapeHtml(t('alt_pet_card', { name: pet.name }))}" style="border-radius: 14px; width: 100%; max-width: 420px; box-shadow: var(--shadow); margin-bottom: 1rem;"/>
                 <div style="display: flex; gap: 0.5rem; align-items: center;">
                     <span style="font-size: 0.85rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em;">${t('onboard_label_diff')}:</span>
                     <span style="padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.85rem; font-weight: 700; background: ${pet.difficulty === 'hard' ? 'rgba(244, 67, 54, 0.1)' : pet.difficulty === 'easy' ? 'rgba(76, 175, 80, 0.1)' : 'rgba(33, 150, 243, 0.1)'}; color: ${pet.difficulty === 'hard' ? '#f44336' : pet.difficulty === 'easy' ? '#4caf50' : '#2196f3'}; border: 1px solid currentColor;">
@@ -124,19 +138,25 @@ viewsRouter.get('/dashboard', async (c) => {
                     ${activities.length > 0 ? `
                         <div style="display: flex; flex-direction: column; gap: 0.75rem;">
                             ${activities.map((a: any) => {
-        let eventName = a.event_type.replace(/([A-Z])/g, ' $1').trim();
-        if (a.event_type === 'evolution') eventName = 'Evolution!';
-        else if (a.event_type === 'streak_bonus') eventName = 'Streak Bonus';
+        const eventName = getEventName(a.event_type);
+        let detail: string = a.repo_name || 'GitChi';
+        if (a.event_type === 'evolution') {
+            const stage = Number(String(a.notes || '').match(/\d+/)?.[0] ?? 0);
+            detail = t('ev_evolved_to', { stage: stageName(stage) });
+        } else if (a.event_type === 'streak_bonus') {
+            const days = Number(String(a.notes || '').match(/\((\d+)/)?.[1] ?? STREAK_BONUS_EVERY);
+            detail = t('ev_streak_note', { n: days });
+        }
 
         const dateObj = new Date(a.scored_at * 1000);
         const timeStr = `${(dateObj.getMonth() + 1).toString().padStart(2, '0')}/${dateObj.getDate().toString().padStart(2, '0')} ${dateObj.getHours().toString().padStart(2, '0')}:${dateObj.getMinutes().toString().padStart(2, '0')}`;
 
         const statDetails = [];
         if (a.xp_delta > 0) statDetails.push(`<span style="color: var(--primary);">+${a.xp_delta} XP</span>`);
-        if (a.hunger_delta > 0) statDetails.push(`<span style="color: #e67e22;">+${a.hunger_delta} Food</span>`);
-        if (a.happiness_delta > 0) statDetails.push(`<span style="color: #f1c40f;">+${a.happiness_delta} Happy</span>`);
+        if (a.hunger_delta > 0) statDetails.push(`<span style="color: #e67e22;">+${a.hunger_delta} ${t('stat_food')}</span>`);
+        if (a.happiness_delta > 0) statDetails.push(`<span style="color: #f1c40f;">+${a.happiness_delta} ${t('stat_happy')}</span>`);
 
-        const repoNameDisplay = escapeHtml(a.notes ? a.notes : (a.repo_name || 'GitChi Event'));
+        const repoNameDisplay = escapeHtml(detail);
         const safeEventName = escapeHtml(eventName);
         const safeTimeStr = escapeHtml(timeStr);
 
@@ -145,13 +165,13 @@ viewsRouter.get('/dashboard', async (c) => {
                                     <div style="display: flex; align-items: center; gap: 1rem;">
                                         <span style="font-size: 1.5rem;">${getEventIcon(a.event_type)}</span>
                                         <div>
-                                            <div style="font-weight: 600; font-size: 1rem; color: var(--ink); text-transform: capitalize;">${safeEventName}</div>
+                                            <div style="font-weight: 600; font-size: 1rem; color: var(--ink); ">${safeEventName}</div>
                                             <div style="font-size: 0.85rem; color: var(--muted);">${repoNameDisplay}</div>
                                         </div>
                                     </div>
                                     <div style="text-align: right;">
                                         <div style="font-weight: 700; font-size: 0.9rem; display: flex; gap: 0.5rem; justify-content: flex-end;">
-                                            ${statDetails.length > 0 ? statDetails.join(' ') : '<span style="color: var(--muted);">Event</span>'}
+                                            ${statDetails.length > 0 ? statDetails.join(' ') : `<span style="color: var(--muted);">${t('ev_other')}</span>`}
                                         </div>
                                         <div style="font-size: 0.8rem; color: var(--muted);">${safeTimeStr}</div>
                                     </div>
@@ -224,7 +244,7 @@ viewsRouter.get('/dashboard', async (c) => {
                     ${t('dash_danger_desc')}
                 </p>
                 <div style="display: flex; gap: 1rem; align-items: center;">
-                    <form action="/api/pet/reset" method="POST" onsubmit="return confirm('Really reset?')">
+                    <form action="/api/pet/reset" method="POST" onsubmit="return confirm(${escapeHtml(JSON.stringify(t('confirm_reset')))})">
                         <button type="submit" class="btn" style="background: rgba(244, 67, 54, 0.05); color: #c13515; border: 1px solid rgba(244, 67, 54, 0.2);">${t('dash_btn_restart')}</button>
                     </form>
                     <form action="/api/user/delete" method="POST" onsubmit="event.preventDefault(); const res = prompt('To delete, type DELETE:'); if(res === 'DELETE') this.submit();">
@@ -232,7 +252,7 @@ viewsRouter.get('/dashboard', async (c) => {
                         <button type="submit" class="btn" style="background: #c13515; color: #fff;">${t('dash_btn_delete')}</button>
                     </form>
                     ${pet.stage === 4 ? `
-                    <form action="/api/pet/retire?petId=${encodePathSegment(pet.petId)}" method="POST" onsubmit="return confirm('Really retire?')">
+                    <form action="/api/pet/retire?petId=${encodePathSegment(pet.petId)}" method="POST" onsubmit="return confirm(${escapeHtml(JSON.stringify(t('confirm_retire')))})">
                         <button type="submit" class="btn btn-secondary">${t('dash_btn_retire')}</button>
                     </form>
                     ` : ''}
@@ -293,7 +313,7 @@ viewsRouter.get('/onboarding', async (c) => {
             <p style="color: var(--muted); margin-bottom: 2rem;">${t('onboard_desc')}</p>
             <form action="/api/pet" method="POST">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">${t('onboard_label_name')}</label>
-                <input name="name" placeholder="E.g. Octocat" required maxlength="20"/>
+                <input name="name" placeholder="${escapeHtml(t('onboard_name_placeholder'))}" required maxlength="20"/>
                 
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">${t('onboard_label_diff')}</label>
                 <select name="difficulty">
@@ -320,7 +340,7 @@ viewsRouter.get('/guide', async (c) => {
         r.xp > 0 ? `+${r.xp} XP` : '',
     ].filter(Boolean).join(', ');
     const rewardRows: Array<[string, { hunger: number; happiness: number; xp: number }, string?]> = [
-        [t('action_push'), REWARDS.push, fillT(t('action_push_note'), { q: REWARDS.pushQualityXp, h: REWARDS.pushDescriptive.hunger, x: REWARDS.pushDescriptive.xp })],
+        [t('action_push'), REWARDS.push, t('action_push_note', { q: REWARDS.pushQualityXp, h: REWARDS.pushDescriptive.hunger, x: REWARDS.pushDescriptive.xp })],
         [t('action_pr_open'), REWARDS.prOpened],
         [t('action_pr_merge'), REWARDS.prMerged],
         [t('action_review'), REWARDS.review],
@@ -328,7 +348,7 @@ viewsRouter.get('/guide', async (c) => {
         [t('action_create_fork'), REWARDS.createFork],
         [t('action_issue_close'), REWARDS.issueClosed],
         [t('action_multi_repo'), REWARDS.multiRepo],
-        [fillT(t('action_streak'), { n: STREAK_BONUS_EVERY }), REWARDS.streak],
+        [t('action_streak', { n: STREAK_BONUS_EVERY }), REWARDS.streak],
     ];
 
     return c.html(renderLayout(t('nav_guide'), `
