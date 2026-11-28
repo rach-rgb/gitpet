@@ -2,6 +2,7 @@ import { Database } from '../shared/db';
 import { decryptToken } from '../shared/utils';
 import { Pet, Difficulty } from '../shared/types';
 import { checkEvolution } from './evolution';
+import { PENALTY_THRESHOLD, REWARDS, STREAK_BONUS_EVERY, XP_MULTIPLIER } from './rewards';
 
 /**
  * Main synchronization and decay logic.
@@ -36,10 +37,10 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
             let qualityScore = 0;
             let diversityScore = 0;
 
-            let xpMult = pet.difficulty === 'easy' ? 1.2 : (pet.difficulty === 'hard' ? 0.8 : 1.0);
+            let xpMult: number = XP_MULTIPLIER[pet.difficulty] ?? 1.0;
             
             // Apply Hungry/Sad penalty to XP gain
-            if (pet.hunger < 40 || pet.happiness < 30) {
+            if (pet.hunger < PENALTY_THRESHOLD.hunger || pet.happiness < PENALTY_THRESHOLD.happiness) {
                 xpMult *= 0.5;
             }
 
@@ -76,21 +77,19 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
                         }
                     }
 
+                    eHunger = REWARDS.push.hunger;
+                    eHappiness = REWARDS.push.happiness;
                     if (hasTests) {
-                        eHunger = 15;
-                        eHappiness = 10;
-                        eXp = 15 * xpMult;
+                        eXp = (REWARDS.push.xp + REWARDS.pushQualityXp) * xpMult;
                         qualityE = 2.0;
                     } else {
-                        eHunger = 15;
-                        eHappiness = 10;
-                        eXp = 10 * xpMult;
+                        eXp = REWARDS.push.xp * xpMult;
                         soloE = 1.0;
                     }
 
                     if (hasDescriptiveMsg) {
-                        eHunger += 5;
-                        eXp += 5 * xpMult;
+                        eHunger += REWARDS.pushDescriptive.hunger;
+                        eXp += REWARDS.pushDescriptive.xp * xpMult;
                         qualityE += 0.5;
                     }
 
@@ -100,29 +99,30 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
                     const merged = event.payload.pull_request?.merged;
 
                     if (action === 'opened') {
-                        eHunger = 10;
-                        eHappiness = 15;
-                        eXp = 15 * xpMult;
+                        eHunger = REWARDS.prOpened.hunger;
+                        eHappiness = REWARDS.prOpened.happiness;
+                        eXp = REWARDS.prOpened.xp * xpMult;
                         socialE = 1.0;
                     } else if (action === 'closed' && merged) {
-                        eHunger = 15;
-                        eHappiness = 30;
-                        eXp = 25 * xpMult;
+                        eHunger = REWARDS.prMerged.hunger;
+                        eHappiness = REWARDS.prMerged.happiness;
+                        eXp = REWARDS.prMerged.xp * xpMult;
                         socialE = 2.0;
                     }
                 } else if (event.type === 'IssueCommentEvent' || event.type === 'PullRequestReviewCommentEvent' || event.type === 'PullRequestReviewEvent') {
-                        eHunger = 0;
-                        eHappiness = 20;
-                        eXp = 15 * xpMult;
+                    const r = event.type === 'PullRequestReviewEvent' ? REWARDS.review : REWARDS.comment;
+                    eHunger = r.hunger;
+                    eHappiness = r.happiness;
+                    eXp = r.xp * xpMult;
                     socialE = 1.5;
                 } else if (event.type === 'CreateEvent' || event.type === 'ForkEvent') {
-                    eHunger = 5;
-                    eHappiness = 15;
-                    eXp = 10 * xpMult;
+                    eHunger = REWARDS.createFork.hunger;
+                    eHappiness = REWARDS.createFork.happiness;
+                    eXp = REWARDS.createFork.xp * xpMult;
                     diversityE = 2.0;
                 } else if (event.type === 'IssuesEvent' && event.payload.action === 'closed') {
-                    eHappiness = 15;
-                    eXp = 10 * xpMult;
+                    eHappiness = REWARDS.issueClosed.happiness;
+                    eXp = REWARDS.issueClosed.xp * xpMult;
                     diversityE = 1.5;
                 }
 
@@ -157,9 +157,9 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
             }
 
             if (repoNames.size >= 2) {
-                hungerBonus += 8;
-                happinessBonus += 14;
-                xpGain += 20 * xpMult;
+                hungerBonus += REWARDS.multiRepo.hunger;
+                happinessBonus += REWARDS.multiRepo.happiness;
+                xpGain += REWARDS.multiRepo.xp * xpMult;
                 diversityScore += 1.0;
             }
 
@@ -186,10 +186,10 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
                     // Accumulate streak score only on the first activity of a new day
                     addedStreakScore = newStreakCurrent * 0.5;
                     
-                    if (newStreakCurrent > 0 && newStreakCurrent % 5 === 0) {
-                        hungerBonus += 15;
-                        happinessBonus += 15;
-                        xpGain += 30 * xpMult;
+                    if (newStreakCurrent > 0 && newStreakCurrent % STREAK_BONUS_EVERY === 0) {
+                        hungerBonus += REWARDS.streak.hunger;
+                        happinessBonus += REWARDS.streak.happiness;
+                        xpGain += REWARDS.streak.xp * xpMult;
                         
                         await db.logActivity({
                             userId: user.user_id,
@@ -197,9 +197,9 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
                             eventType: 'streak_bonus',
                             githubEventId: null,
                             repoName: null,
-                            hungerDelta: 15,
-                            happinessDelta: 15,
-                            xpDelta: Math.floor(30 * xpMult),
+                            hungerDelta: REWARDS.streak.hunger,
+                            happinessDelta: REWARDS.streak.happiness,
+                            xpDelta: Math.floor(REWARDS.streak.xp * xpMult),
                             multiplier: xpMult,
                             scoredAt: now,
                             logId: crypto.randomUUID(),

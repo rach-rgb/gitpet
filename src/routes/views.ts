@@ -8,6 +8,10 @@ import { encodePathSegment, escapeHtml, getSafeLocale } from '../shared/security
 
 import { getCookie } from 'hono/cookie';
 import { buildSuggestions } from '../pet/suggestions';
+import { REWARDS, STREAK_BONUS_EVERY } from '../pet/rewards';
+
+const fillT = (msg: string, vars: Record<string, number | string>) =>
+    msg.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
 
 export const viewsRouter = new Hono<{ Bindings: Bindings }>({ strict: false });
 
@@ -310,6 +314,23 @@ viewsRouter.get('/guide', async (c) => {
     const locale = getLocale(c);
     const t = getT(locale);
 
+    const formatReward = (r: { hunger: number; happiness: number; xp: number }) => [
+        r.hunger > 0 ? `+${r.hunger} ${t('guide_fullness')}` : '',
+        r.happiness > 0 ? `+${r.happiness} ${t('guide_happiness')}` : '',
+        r.xp > 0 ? `+${r.xp} XP` : '',
+    ].filter(Boolean).join(', ');
+    const rewardRows: Array<[string, { hunger: number; happiness: number; xp: number }, string?]> = [
+        [t('action_push'), REWARDS.push, fillT(t('action_push_note'), { q: REWARDS.pushQualityXp, h: REWARDS.pushDescriptive.hunger, x: REWARDS.pushDescriptive.xp })],
+        [t('action_pr_open'), REWARDS.prOpened],
+        [t('action_pr_merge'), REWARDS.prMerged],
+        [t('action_review'), REWARDS.review],
+        [t('action_comment'), REWARDS.comment],
+        [t('action_create_fork'), REWARDS.createFork],
+        [t('action_issue_close'), REWARDS.issueClosed],
+        [t('action_multi_repo'), REWARDS.multiRepo],
+        [fillT(t('action_streak'), { n: STREAK_BONUS_EVERY }), REWARDS.streak],
+    ];
+
     return c.html(renderLayout(t('nav_guide'), `
         <h1>${t('guide_title')}</h1>
         <p style="color: var(--muted); margin-bottom: 2rem;">${t('guide_subtitle')}</p>
@@ -368,36 +389,14 @@ viewsRouter.get('/guide', async (c) => {
                     </tr>
                 </thead>
                 <tbody>
+                    ${rewardRows.map(([label, r, note]) => `
                     <tr style="border-bottom: 1px solid var(--hairline);">
-                        <td style="padding: 1rem;">${t('action_push')}</td>
-                        <td style="padding: 1rem; color: var(--primary); font-weight: 600;">+15 ${t('guide_fullness')}, +10 ${t('guide_happiness')}, +10 XP</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid var(--hairline);">
-                        <td style="padding: 1rem;">${t('action_pr_open')}</td>
-                        <td style="padding: 1rem; color: var(--primary); font-weight: 600;">+15 ${t('guide_happiness')}, +10 XP</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid var(--hairline);">
-                        <td style="padding: 1rem;">${t('action_pr_merge')}</td>
-                        <td style="padding: 1rem; color: var(--primary); font-weight: 600;">+30 ${t('guide_happiness')}, +25 XP</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid var(--hairline);">
-                        <td style="padding: 1rem;">${t('action_review')}</td>
-                        <td style="padding: 1rem; color: var(--primary); font-weight: 600;">+20 ${t('guide_happiness')}, +15 XP</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid var(--hairline);">
-                        <td style="padding: 1rem;">${t('action_create_fork')}</td>
-                        <td style="padding: 1rem; color: var(--primary); font-weight: 600;">+5 ${t('guide_fullness')}, +15 ${t('guide_happiness')}, +10 XP</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid var(--hairline);">
-                        <td style="padding: 1rem;">${t('action_issue_close')}</td>
-                        <td style="padding: 1rem; color: var(--primary); font-weight: 600;">+15 ${t('guide_happiness')}, +10 XP</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid var(--hairline);">
-                        <td style="padding: 1rem;">${t('action_comment')}</td>
-                        <td style="padding: 1rem; color: var(--primary); font-weight: 600;">+20 ${t('guide_happiness')}, +15 XP</td>
-                    </tr>
+                        <td style="padding: 1rem;">${label}${note ? `<div style="font-size: 0.8rem; color: var(--muted);">${note}</div>` : ''}</td>
+                        <td style="padding: 1rem; color: var(--primary); font-weight: 600;">${formatReward(r)}</td>
+                    </tr>`).join('')}
                 </tbody>
             </table>
+            <p style="color: var(--muted); font-size: 0.85rem; margin-top: 1rem;">${t('guide_table_note')}</p>
         </div>
 
         <div class="glass-card" style="margin-bottom: 2rem;">

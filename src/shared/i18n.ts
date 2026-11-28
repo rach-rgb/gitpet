@@ -66,6 +66,10 @@ export const translations = {
     action_create_fork: "저장소 생성 / 포크",
     action_issue_close: "이슈 해결",
     action_comment: "이슈 / PR 코멘트",
+    action_push_note: "커밋 메시지에 test/fix 포함 시 +{q} XP, 20자 이상 메시지면 +{h} 포만감·+{x} XP 추가",
+    action_multi_repo: "여러 저장소 Push (동기화 1회당 2개 이상)",
+    action_streak: "{n}일 연속 활동 보너스",
+    guide_table_note: "XP는 난이도 배율이 적용되며, 포만감 40 미만 또는 행복도 30 미만이면 절반으로 줄어듭니다.",
 
     guide_life_title: "라이프사이클 및 진화",
     stage0_name: "알",
@@ -154,6 +158,10 @@ export const translations = {
     action_create_fork: "Create / Fork Repo",
     action_issue_close: "Issue Closed",
     action_comment: "Issue / PR Comment",
+    action_push_note: "+{q} XP if a commit message mentions test/fix, +{h} fullness and +{x} XP for messages over 20 characters",
+    action_multi_repo: "Pushes to 2+ repositories (per sync)",
+    action_streak: "{n}-day activity streak bonus",
+    guide_table_note: "XP is scaled by the difficulty multiplier and halved while fullness is below 40 or happiness is below 30.",
 
     guide_life_title: "Lifecycle & Evolution",
     stage0_name: "Egg",
