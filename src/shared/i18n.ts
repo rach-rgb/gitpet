@@ -85,7 +85,9 @@ export const translations = {
     dash_private_status_on: "사용 중 (추적 활성화)",
     dash_private_status_off: "사용 안 함 (Public 활동만 추적)",
     dash_btn_private_on: "Private 추적 켜기 (GitHub 재인증)",
-    dash_btn_private_off: "Private 추적 끄기"
+    dash_btn_private_off: "Private 추적 끄기",
+    tips_title: "오늘의 펫 돌보기 팁",
+    tips_close: "닫기"
   },
   en: {
     nav_dashboard: "Dashboard",
@@ -171,7 +173,9 @@ export const translations = {
     dash_private_status_on: "Active (tracking enabled)",
     dash_private_status_off: "Inactive (public activity only)",
     dash_btn_private_on: "Enable Private Tracking (GitHub re-auth)",
-    dash_btn_private_off: "Disable Private Tracking"
+    dash_btn_private_off: "Disable Private Tracking",
+    tips_title: "Pet Care Tips",
+    tips_close: "Close"
   }
 };
 
