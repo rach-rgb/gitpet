@@ -8,7 +8,10 @@ import { encodePathSegment, escapeHtml, getSafeLocale } from '../shared/security
 
 import { getCookie } from 'hono/cookie';
 import { buildSuggestions } from '../pet/suggestions';
-import { REWARDS, STREAK_BONUS_EVERY } from '../pet/rewards';
+import { PENALTY_THRESHOLD, REWARDS, STREAK_BONUS_EVERY } from '../pet/rewards';
+import { EVOLUTION_THRESHOLDS } from '../pet/evolution';
+
+const SYNC_INTERVAL_SEC = 30 * 60;
 
 export const viewsRouter = new Hono<{ Bindings: Bindings }>({ strict: false });
 
@@ -125,7 +128,7 @@ viewsRouter.get('/dashboard', async (c) => {
         }
 
         const dateObj = new Date(a.scored_at * 1000);
-        const timeStr = `${(dateObj.getMonth() + 1).toString().padStart(2, '0')}/${dateObj.getDate().toString().padStart(2, '0')} ${dateObj.getHours().toString().padStart(2, '0')}:${dateObj.getMinutes().toString().padStart(2, '0')}`;
+        const timeStr = `${(dateObj.getUTCMonth() + 1).toString().padStart(2, '0')}/${dateObj.getUTCDate().toString().padStart(2, '0')} ${dateObj.getUTCHours().toString().padStart(2, '0')}:${dateObj.getUTCMinutes().toString().padStart(2, '0')} UTC`;
 
         const deltas = [];
         if (a.xp_delta > 0) deltas.push(`<span class="delta-xp">+${a.xp_delta} XP</span>`);
@@ -142,29 +145,103 @@ viewsRouter.get('/dashboard', async (c) => {
                     </div>
                 </div>
                 <div class="activity-meta">
-                    <div class="activity-deltas">${deltas.length > 0 ? deltas.join('') : `<span class="muted">${t('ev_other')}</span>`}</div>
-                    <div class="activity-time">${escapeHtml(timeStr)}</div>
+                    ${deltas.length > 0 ? `<div class="activity-deltas">${deltas.join('')}</div>` : ''}
+                    <time class="activity-time local-time" datetime="${dateObj.toISOString()}">${escapeHtml(timeStr)}</time>
                 </div>
             </li>`;
     };
 
     const suggestions = buildSuggestions(pet, locale, now);
 
+    // ----- Status panel data -----
+    const formatAgo = (ts: number) => {
+        const diff = Math.max(0, now - ts);
+        if (diff < 60) return t('ago_now');
+        if (diff < 3600) return t('ago_min', { n: Math.floor(diff / 60) });
+        if (diff < 86400) return t('ago_hour', { n: Math.floor(diff / 3600) });
+        return t('ago_day', { n: Math.floor(diff / 86400) });
+    };
+    const lastSync = Number(user.lastSync) || 0;
+    const nextSyncMin = lastSync > 0 ? Math.max(1, Math.ceil((lastSync + SYNC_INTERVAL_SEC - now) / 60)) : 0;
+    const syncText = lastSync > 0
+        ? `${t('sync_last', { ago: formatAgo(lastSync) })} · ${t('sync_next', { n: Math.min(30, nextSyncMin) })}`
+        : t('sync_never');
+
+    const statBar = (label: string, value: number, cls: string) => {
+        const v = Math.max(0, Math.min(100, Math.round(value)));
+        const level = v >= 70 ? 'good' : v >= 40 ? 'mid' : 'low';
+        return `
+            <div class="stat">
+                <div class="stat-head"><span>${label}</span><strong>${v}</strong></div>
+                <div class="meter meter--${level} ${cls}" role="progressbar" aria-label="${escapeHtml(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}"><span style="width: ${v}%"></span></div>
+            </div>`;
+    };
+
+    const threshold = pet.stage < 4 ? EVOLUTION_THRESHOLDS[pet.difficulty]?.[pet.stage] : undefined;
+    const prevXp = pet.stage > 0 ? (EVOLUTION_THRESHOLDS[pet.difficulty]?.[pet.stage - 1]?.xp ?? 0) : 0;
+    const xp = Math.floor(pet.xp);
+    let evolutionHtml: string;
+    if (!threshold) {
+        evolutionHtml = `<p class="evo-note">${t('status_max')}</p>`;
+    } else {
+        const ratio = Math.max(0, Math.min(1, (xp - prevXp) / Math.max(1, threshold.xp - prevXp)));
+        const xpLeft = Math.max(0, threshold.xp - xp);
+        const daysLeft = Math.max(0, Math.ceil(threshold.days - (now - pet.bornAt) / 86400));
+        const ready = xpLeft === 0 && daysLeft === 0;
+        evolutionHtml = `
+            <div class="stat">
+                <div class="stat-head"><span>${t('status_next_evo', { stage: stageName(t, pet.stage + 1) })}</span><strong>${t('status_xp_progress', { xp, target: threshold.xp })}</strong></div>
+                <div class="meter meter--xp" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(ratio * 100)}"><span style="width: ${(ratio * 100).toFixed(1)}%"></span></div>
+            </div>
+            ${ready
+                ? `<p class="evo-note evo-note--ready">✨ ${t('status_ready')}</p>`
+                : `<ul class="evo-checks">
+                    <li class="${xpLeft === 0 ? 'done' : ''}">${xpLeft === 0 ? '✅' : '⭐'} ${xpLeft === 0 ? t('status_xp_progress', { xp, target: threshold.xp }) : t('status_xp_left', { n: xpLeft })}</li>
+                    <li class="${daysLeft === 0 ? 'done' : ''}">${daysLeft === 0 ? '✅' : '⏳'} ${daysLeft === 0 ? t('status_days_ok') : t('status_days_left', { n: daysLeft })}</li>
+                   </ul>`}`;
+    }
+
+    const stageTrack = [0, 1, 2, 3, 4].map((i) => `
+        <li class="stage-dot ${i < pet.stage ? 'is-done' : i === pet.stage ? 'is-current' : ''}" ${i === pet.stage ? 'aria-current="step"' : ''}>
+            <span class="stage-dot-mark">${i < pet.stage ? '✓' : i}</span>
+            <span class="stage-dot-label">${stageName(t, i)}</span>
+        </li>`).join('');
+
+    const traitLabel = pet.trait ? t(`trait_${pet.trait}` as 'trait_lone_coder') : t('status_trait_pending');
+    const penalty = pet.hunger < PENALTY_THRESHOLD.hunger || pet.happiness < PENALTY_THRESHOLD.happiness;
+
+    const statusPanel = `
+        <div class="status-panel">
+            <div class="row-between" style="margin-bottom: 1rem;">
+                <h2 style="margin: 0;">${t('status_title')}</h2>
+                <span class="badge badge--${pet.difficulty}">${escapeHtml(difficultyLabel.split(' ')[0])}</span>
+            </div>
+            <dl class="status-meta">
+                <div><dt>${t('status_trait')}</dt><dd>${traitLabel}</dd></div>
+                <div><dt>${t('status_streak_label')}</dt><dd>🔥 ${pet.streakCurrent > 0 ? t('status_streak', { n: pet.streakCurrent }) : t('status_streak_none')} <span class="muted text-xs">· ${t('status_streak_longest', { n: pet.streakLongest })}</span></dd></div>
+            </dl>
+            ${pet.isDormant ? `<p class="alert alert--info">💤 ${t('status_dormant')}</p>` : penalty ? `<p class="alert alert--warn">⚠️ ${t('status_penalty')}</p>` : ''}
+            ${statBar(t('guide_fullness'), pet.hunger, '')}
+            ${statBar(t('guide_happiness'), pet.happiness, '')}
+            <hr class="divider" style="margin: 1.25rem 0;" />
+            <ol class="stage-track" aria-label="${escapeHtml(t('guide_life_title'))}">${stageTrack}</ol>
+            ${evolutionHtml}
+        </div>`;
+
     return c.html(renderLayout(t('nav_dashboard'), `
         <div class="stack">
             <section class="card card--lg">
-                <div class="pet-hero" style="margin-bottom: 3rem;">
-                    <img class="pet-card-img" src="/api/card/${usernamePath}?lang=${locale}&theme=auto&t=${Date.now()}" alt="${escapeHtml(t('alt_pet_card', { name: pet.name }))}" width="420" height="220"/>
-                    <div class="row">
-                        <span class="eyebrow">${t('onboard_label_diff')}:</span>
-                        <span class="badge badge--${pet.difficulty}">${escapeHtml(difficultyLabel.split(' ')[0])}</span>
+                <div class="dash-top">
+                    <div class="pet-hero">
+                        <img class="pet-card-img" src="/api/card/${usernamePath}?lang=${locale}&theme=auto&v=${lastSync}-${pet.updatedAt}" alt="${escapeHtml(t('alt_pet_card', { name: pet.name }))}" width="420" height="220"/>
+                        <p class="sync-status text-xs muted" title="${escapeHtml(t('dash_sync_info'))}"><span class="sync-dot" aria-hidden="true"></span> ${escapeHtml(syncText)}</p>
                     </div>
+                    ${statusPanel}
                 </div>
 
                 <details open>
                     <summary class="row-between" style="margin-bottom: 1.5rem;">
                         <h2 class="row" style="margin: 0;"><span class="summary-arrow" aria-hidden="true">▼</span> ${t('dash_activity')}</h2>
-                        <span class="pill">${t('dash_sync_info')}</span>
                     </summary>
                     ${activities.length > 0
                         ? `<ul class="activity-list" style="list-style: none;">${activities.map(renderActivity).join('')}</ul>`
@@ -246,6 +323,13 @@ viewsRouter.get('/dashboard', async (c) => {
         </style>
 
         <script>
+            (function formatLocalTimes() {
+                const fmt = new Intl.DateTimeFormat(document.documentElement.lang, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+                document.querySelectorAll('time.local-time').forEach((el) => {
+                    const d = new Date(el.getAttribute('datetime'));
+                    if (!isNaN(d.getTime())) el.textContent = fmt.format(d);
+                });
+            })();
             function closeTips() {
                 const box = document.getElementById('tips-box');
                 box.classList.add('hide');
