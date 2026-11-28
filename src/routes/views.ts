@@ -29,10 +29,42 @@ const getLocale = (c: any): Locale => {
     return getSafeLocale('en');
 };
 
-/** Inline JS string literal safe to embed inside an HTML attribute. */
-const jsAttr = (value: string) => escapeHtml(JSON.stringify(value));
 /** JSON literal safe to embed inside a <script> block. */
 const jsScript = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+
+interface ConfirmDialogOptions {
+    id: string;
+    title: string;
+    /** Trusted HTML (callers escape user data). */
+    body: string;
+    action: string;
+    confirmName: string;
+    confirmValue?: string;
+    typeToConfirm?: string;
+    /** Trusted HTML. */
+    typeToConfirmLabel?: string;
+    confirmLabel: string;
+    buttonClass: string;
+    cancelLabel: string;
+}
+
+function renderConfirmDialog(o: ConfirmDialogOptions): string {
+    return `
+        <dialog id="${o.id}" class="modal" aria-labelledby="${o.id}-title">
+            <form method="POST" action="${escapeHtml(o.action)}" class="modal-body">
+                <h2 id="${o.id}-title">${o.title}</h2>
+                <div class="modal-content">${o.body}</div>
+                ${o.typeToConfirm ? `
+                    <label class="form-label text-sm" for="${o.id}-input">${o.typeToConfirmLabel}</label>
+                    <input id="${o.id}-input" name="${o.confirmName}" autocomplete="off" autocapitalize="off" spellcheck="false" data-expect="${escapeHtml(o.typeToConfirm)}" required />
+                ` : `<input type="hidden" name="${o.confirmName}" value="${escapeHtml(o.confirmValue ?? '')}" />`}
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-ghost" data-close>${o.cancelLabel}</button>
+                    <button type="submit" class="btn ${o.buttonClass}">${o.confirmLabel}</button>
+                </div>
+            </form>
+        </dialog>`;
+}
 
 const stageKeys = ['stage0_name', 'stage1_name', 'stage2_name', 'stage3_name', 'stage4_name'] as const;
 const stageName = (t: T, stage: number) => t(stageKeys[Math.max(0, Math.min(4, stage))]);
@@ -232,6 +264,14 @@ viewsRouter.get('/dashboard', async (c) => {
 
     return c.html(renderLayout(t('nav_dashboard'), `
         <div class="stack">
+            ${pet.stage === 4 ? `
+            <section class="banner banner--celebrate">
+                <div>
+                    <h2 style="margin-bottom: 0.25rem;">${t('retire_banner_title', { name: escapeHtml(pet.name) })}</h2>
+                    <p class="text-sm">${t('retire_banner_desc')}</p>
+                </div>
+                <button type="button" class="btn" data-open-dialog="dlg-retire">${t('dash_btn_retire')}</button>
+            </section>` : ''}
             <section class="card card--lg">
                 <div class="dash-top">
                     <div class="pet-hero">
@@ -327,22 +367,74 @@ viewsRouter.get('/dashboard', async (c) => {
                 <h2>${t('dash_danger_zone')}</h2>
                 <p class="muted text-sm" style="margin-bottom: 1.5rem;">${t('dash_danger_desc')}</p>
                 <div class="row" style="gap: 1rem;">
-                    <form action="/api/pet/reset" method="POST" onsubmit="return confirm(${jsAttr(t('confirm_reset'))})">
-                        <button type="submit" class="btn btn-danger-soft">${t('dash_btn_restart')}</button>
-                    </form>
-                    <form action="/api/user/delete" method="POST" onsubmit="event.preventDefault(); const res = prompt('To delete, type DELETE:'); if(res === 'DELETE') this.submit();">
-                        <input type="hidden" name="confirm" value="DELETE" />
-                        <button type="submit" class="btn btn-danger">${t('dash_btn_delete')}</button>
-                    </form>
-                    ${pet.stage === 4 ? `
-                    <form action="/api/pet/retire?petId=${encodePathSegment(pet.petId)}" method="POST" onsubmit="return confirm(${jsAttr(t('confirm_retire'))})">
-                        <button type="submit" class="btn btn-secondary">${t('dash_btn_retire')}</button>
-                    </form>` : ''}
+                    <button type="button" class="btn btn-danger-soft" data-open-dialog="dlg-reset">${t('dash_btn_restart')}</button>
+                    <button type="button" class="btn btn-danger" data-open-dialog="dlg-delete">${t('dash_btn_delete')}</button>
                 </div>
             </section>
         </div>
 
+        ${renderConfirmDialog({
+            id: 'dlg-reset',
+            title: t('modal_reset_title'),
+            body: `<p>${escapeHtml(t('modal_reset_body', { name: pet.name }))}</p>`,
+            action: '/api/pet/reset',
+            confirmName: 'confirm',
+            confirmValue: 'RESET',
+            confirmLabel: t('dash_btn_restart'),
+            buttonClass: 'btn-danger',
+            cancelLabel: t('modal_cancel'),
+        })}
+        ${renderConfirmDialog({
+            id: 'dlg-delete',
+            title: t('modal_delete_title'),
+            body: `<p>${t('modal_delete_body')}</p>
+                <ul class="modal-list">
+                    <li>${t('modal_delete_item_pet')}</li>
+                    <li>${t('modal_delete_item_activity')}</li>
+                    <li>${t('modal_delete_item_token')}</li>
+                </ul>`,
+            action: '/api/user/delete',
+            confirmName: 'confirm',
+            typeToConfirm: user.githubUsername,
+            typeToConfirmLabel: t('modal_type_to_confirm', { text: escapeHtml(user.githubUsername) }),
+            confirmLabel: t('dash_btn_delete'),
+            buttonClass: 'btn-danger',
+            cancelLabel: t('modal_cancel'),
+        })}
+        ${pet.stage === 4 ? renderConfirmDialog({
+            id: 'dlg-retire',
+            title: t('modal_retire_title', { name: escapeHtml(pet.name) }),
+            body: `<p>${t('modal_retire_body')}</p>`,
+            action: `/api/pet/retire?petId=${encodePathSegment(pet.petId)}`,
+            confirmName: 'confirm',
+            confirmValue: 'RETIRE',
+            confirmLabel: t('dash_btn_retire'),
+            buttonClass: '',
+            cancelLabel: t('modal_cancel'),
+        }) : ''}
+
         <script>
+            (function confirmDialogs() {
+                document.querySelectorAll('[data-open-dialog]').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const dlg = document.getElementById(btn.getAttribute('data-open-dialog'));
+                        if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+                    });
+                });
+                document.querySelectorAll('dialog.modal').forEach((dlg) => {
+                    dlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => dlg.close()));
+                    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+                    const input = dlg.querySelector('[data-expect]');
+                    const submit = dlg.querySelector('button[type=submit]');
+                    if (input && submit) {
+                        const expect = input.getAttribute('data-expect').toLowerCase();
+                        const check = () => { submit.disabled = input.value.trim().toLowerCase() !== expect; };
+                        input.addEventListener('input', check);
+                        dlg.addEventListener('close', () => { input.value = ''; check(); });
+                        check();
+                    }
+                });
+            })();
             (function formatLocalTimes() {
                 const fmt = new Intl.DateTimeFormat(document.documentElement.lang, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
                 document.querySelectorAll('time.local-time').forEach((el) => {

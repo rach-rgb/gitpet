@@ -372,6 +372,24 @@ details[open] > summary .summary-arrow { transform: rotate(0deg); }
 .stage-dot-label { font-size: 0.7rem; color: var(--muted); }
 .stage-dot.is-current .stage-dot-label { color: var(--ink); font-weight: 700; }
 
+/* ---------- Modal ---------- */
+dialog.modal {
+  border: 1px solid var(--hairline); border-radius: 16px; padding: 0; margin: auto;
+  width: min(460px, calc(100vw - 2rem)); background: var(--surface-raised); color: var(--ink);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+dialog.modal::backdrop { background: rgba(0, 0, 0, 0.45); }
+dialog.modal[open] { animation: modal-in 0.18s ease-out; }
+@keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+.modal-body { padding: 1.5rem; }
+.modal-content { color: var(--body); font-size: 0.95rem; margin-bottom: 1.25rem; }
+.modal-list { margin: 0.5rem 0 0 1.25rem; display: grid; gap: 0.25rem; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 0.75rem; flex-wrap: wrap; }
+
+/* ---------- Banner ---------- */
+.banner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 1.5rem 2rem; border-radius: var(--radius-lg); border: 1px solid var(--hairline); }
+.banner--celebrate { background: linear-gradient(135deg, rgba(255, 56, 92, 0.12), rgba(250, 204, 21, 0.16)); border-color: rgba(255, 56, 92, 0.3); }
+
 /* ---------- Share ---------- */
 .share-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 2rem; align-items: start; margin-top: 1rem; }
 .seg { border: none; display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }

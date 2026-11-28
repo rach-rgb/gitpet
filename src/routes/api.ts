@@ -65,8 +65,9 @@ apiRouter.post('/user/delete', async (c) => {
     if (!user) return c.redirect('/auth/login');
 
     const { confirm } = await c.req.parseBody();
-    if (confirm !== 'DELETE') {
-        return c.json({ error: 'Please type DELETE to confirm' }, 400);
+    const typed = typeof confirm === 'string' ? confirm.trim().toLowerCase() : '';
+    if (typed !== user.githubUsername.toLowerCase()) {
+        return c.json({ error: 'Please type your GitHub username to confirm' }, 400);
     }
 
     await db.deleteUser(user.userId);
@@ -78,6 +79,11 @@ apiRouter.post('/pet/reset', async (c) => {
     const db = new Database(c.env.DB);
     const user = await getAuthUser(c, db);
     if (!user) return c.redirect('/auth/login');
+
+    const { confirm } = await c.req.parseBody();
+    if (confirm !== 'RESET') {
+        return c.json({ error: 'Reset was not confirmed' }, 400);
+    }
 
     const pet = await db.fetchPet(user.userId);
     if (pet) {
