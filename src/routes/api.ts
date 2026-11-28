@@ -21,20 +21,22 @@ apiRouter.get('/card/:username', async (c) => {
     const username = c.req.param('username');
     const db = new Database(c.env.DB);
     const locale = c.req.query('lang') === 'ko' ? 'ko' : 'en';
+    const themeParam = c.req.query('theme');
+    const theme = themeParam === 'dark' || themeParam === 'auto' ? themeParam : 'light';
 
     const user = await c.env.DB.prepare('SELECT * FROM users WHERE github_username = ?')
         .bind(username)
         .first<any>();
 
-    if (!user) return c.body(renderPlaceholderCard(locale), 200, { 'Content-Type': 'image/svg+xml' });
+    if (!user) return c.body(renderPlaceholderCard(locale, theme), 200, { 'Content-Type': 'image/svg+xml' });
 
     const pet = await db.fetchPet(user.user_id);
-    if (!pet) return c.body(renderPlaceholderCard(locale), 200, { 'Content-Type': 'image/svg+xml' });
+    if (!pet) return c.body(renderPlaceholderCard(locale, theme), 200, { 'Content-Type': 'image/svg+xml' });
 
     const origin = new URL(c.req.url).origin;
     const dashboardUrl = `${origin}/dashboard`;
 
-    return c.body(renderPetCard(pet, dashboardUrl, locale), 200, {
+    return c.body(renderPetCard(pet, dashboardUrl, locale, theme), 200, {
         'Content-Type': 'image/svg+xml',
         'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'public, max-age=300',

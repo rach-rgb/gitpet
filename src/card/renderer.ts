@@ -7,6 +7,7 @@ import { escapeHtml } from '../shared/security';
 import eggSprite from '../sprites/shared/egg.json';
 import hatchlingSprite from '../sprites/shared/hatchling.json';
 import { traitSprites } from '../sprites';
+import { EVOLUTION_THRESHOLDS } from '../pet/evolution';
 
 /**
  * Basic SVG renderer for the Pet card.
@@ -14,14 +15,14 @@ import { traitSprites } from '../sprites';
  */
 const CARD_TEXT = {
   en: {
-    fullness: 'Fullness', happiness: 'Happiness', noPet: 'No Pet Found',
+    fullness: 'Fullness', happiness: 'Happiness', noPet: 'No Pet Found', nextEvo: 'Next evolution', maxStage: 'Final stage reached',
     egg: 'Egg', youngling: 'Youngling',
     states: { healthy: 'HEALTHY', hungry: 'HUNGRY', sad: 'SAD', dormant: 'ASLEEP', neutral: 'OK' },
     traits: { lone_coder: 'Lone Coder', collaborator: 'Collaborator', craftsman: 'Craftsman', architect: 'Architect', sprinter: 'Sprinter' },
     difficulty: { easy: 'EASY', normal: 'NORMAL', hard: 'HARD' },
   },
   ko: {
-    fullness: '포만감', happiness: '행복도', noPet: '펫을 찾을 수 없어요',
+    fullness: '포만감', happiness: '행복도', noPet: '펫을 찾을 수 없어요', nextEvo: '다음 진화', maxStage: '최종 단계 도달',
     egg: '알', youngling: '해츨링',
     states: { healthy: '건강', hungry: '배고픔', sad: '우울', dormant: '잠듦', neutral: '보통' },
     traits: { lone_coder: '론 코더', collaborator: '협업가', craftsman: '장인', architect: '설계자', sprinter: '스프린터' },
@@ -30,8 +31,22 @@ const CARD_TEXT = {
 } as const;
 
 export type CardLocale = keyof typeof CARD_TEXT;
+export type CardTheme = 'light' | 'dark' | 'auto';
 
-export function renderPetCard(pet: Pet, dashboardUrl?: string, locale: CardLocale = 'en'): string {
+const LIGHT_VARS = `--bg:#ffffff;--line:#e2e8f0;--ink:#0f172a;--sub:#475569;--meta:#64748b;--foot:#94a3b8;--track:#f1f5f9;--accent:#6366f1;--xp:#ff385c;`;
+const DARK_VARS = `--bg:#0d1117;--line:#30363d;--ink:#e6edf3;--sub:#c9d1d9;--meta:#8b949e;--foot:#8b949e;--track:#21262d;--accent:#818cf8;--xp:#ff5a76;`;
+
+/** CSS variable block for the requested theme. 'auto' follows the viewer's OS setting. */
+function themeCss(theme: CardTheme): string {
+  if (theme === 'dark') return `svg{${DARK_VARS}}`;
+  if (theme === 'auto') return `svg{${LIGHT_VARS}} @media (prefers-color-scheme: dark){svg{${DARK_VARS}}}`;
+  return `svg{${LIGHT_VARS}}`;
+}
+
+const FONT = `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans KR', sans-serif`;
+const STATE_ICON = { healthy: '😊', hungry: '🍖', sad: '😢', dormant: '💤', neutral: '🙂' } as const;
+
+export function renderPetCard(pet: Pet, dashboardUrl?: string, locale: CardLocale = 'en', theme: CardTheme = 'light'): string {
   const L = CARD_TEXT[locale] ?? CARD_TEXT.en;
   const { name, hunger, happiness, xp, difficulty, stage, trait, isDormant } = pet;
   const level = Math.floor(Math.sqrt(xp / 10));
@@ -66,55 +81,71 @@ export function renderPetCard(pet: Pet, dashboardUrl?: string, locale: CardLocal
 
   const spriteSvg = renderer.render(sprite, palette as any);
 
-  // Stat color calculation
-  // Stat color calculation (세련된 비비드 라이트 테마 컬러)
   const getStatColor = (val: number) => val >= 70 ? '#10b981' : val >= 40 ? '#f59e0b' : '#ef4444';
+
+  // Progress toward the next evolution (XP part of the condition).
+  const threshold = stage < 4 ? EVOLUTION_THRESHOLDS[difficulty]?.[stage] : undefined;
+  const prevXp = stage > 0 ? (EVOLUTION_THRESHOLDS[difficulty]?.[stage - 1]?.xp ?? 0) : 0;
+  const xpRatio = threshold
+    ? Math.max(0, Math.min(1, (safeXp - prevXp) / Math.max(1, threshold.xp - prevXp)))
+    : 1;
+  const xpLabel = threshold
+    ? `${L.nextEvo} · ${Math.floor(safeXp)}/${threshold.xp} XP`
+    : `${L.maxStage} · ${Math.floor(safeXp)} XP`;
+  const bar = (y: number, ratio: number, color: string) => `
+          <rect y="${y}" width="180" height="10" rx="5" fill="var(--track)" />
+          ${ratio > 0 ? `<rect y="${y}" width="${Math.max(10, ratio * 180).toFixed(1)}" height="10" rx="5" fill="${color}" />` : ''}`;
 
   const content = `
       <defs>
         <style>
-          .stat-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; font-weight: 600; fill: #475569; }
-          .name-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 22px; font-weight: 800; fill: #0f172a; }
-          .meta-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 600; fill: #64748b; }
-          .footer-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 10px; font-weight: 500; fill: #94a3b8; }
-          .logo-text { font-family: system-ui, -apple-system, sans-serif; font-size: 22px; font-weight: 800; fill: #0f172a; letter-spacing: 0.05em; }
-          .logo-text-outline { font-family: system-ui, -apple-system, sans-serif; font-size: 22px; font-weight: 800; fill: none; stroke: #6366f1; stroke-width: 1.2; letter-spacing: 0.05em; opacity: 0.9; }
+          ${themeCss(theme)}
+          text { font-family: ${FONT}; }
+          .stat-text { font-size: 11px; font-weight: 600; fill: var(--sub); }
+          .stat-num { font-size: 11px; font-weight: 700; fill: var(--sub); }
+          .name-text { font-size: 22px; font-weight: 800; fill: var(--ink); }
+          .meta-text { font-size: 13px; font-weight: 600; fill: var(--meta); }
+          .footer-text { font-size: 10px; font-weight: 500; fill: var(--foot); }
+          .state-text { font-size: 11px; font-weight: 700; fill: var(--sub); }
+          .logo-text { font-family: system-ui, -apple-system, sans-serif; font-size: 22px; font-weight: 800; fill: var(--ink); letter-spacing: 0.05em; }
+          .logo-text-outline { font-family: system-ui, -apple-system, sans-serif; font-size: 22px; font-weight: 800; fill: none; stroke: var(--accent); stroke-width: 1.2; letter-spacing: 0.05em; opacity: 0.9; }
         </style>
       </defs>
-      <rect width="420" height="220" rx="16" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
-      <!-- GitChi Logo (왼쪽 상단) -->
+      <title>${safeName} · Lv.${level} · ${L.states[state]}</title>
+      <rect x="0.75" y="0.75" width="418.5" height="218.5" rx="16" fill="var(--bg)" stroke="var(--line)" stroke-width="1.5" />
       <g transform="translate(20, 28)">
-        <text x="0" y="0" class="logo-text-outline" text-anchor="start">GitChi</text>
-        <text x="0" y="0" class="logo-text" text-anchor="start">GitChi</text>
+        <text x="0" y="0" class="logo-text-outline">GitChi</text>
+        <text x="0" y="0" class="logo-text">GitChi</text>
       </g>
-      
-      <!-- Pet Sprite (60% weight) -->
+
       <g transform="translate(20, 44)">
         ${spriteSvg}
       </g>
-      
-      <!-- Content Area (40% weight) -->
-      <g transform="translate(200, 44)">
+
+      <g transform="translate(200, 40)">
         <text x="0" y="0" class="name-text">${safeName}</text>
-        <text x="0" y="25" class="meta-text">Lv.${level} / ${safeDifficulty}</text>
-        
-        <!-- Stats Bars -->
-        <g transform="translate(0, 50)">
+        <text x="0" y="22" class="meta-text">Lv.${level} · ${safeDifficulty}</text>
+        <text x="180" y="22" class="state-text" text-anchor="end">${STATE_ICON[state]} ${L.states[state]}</text>
+
+        <g transform="translate(0, 44)">
           <text y="0" class="stat-text">${L.fullness}</text>
-          <rect y="5" width="180" height="10" rx="5" fill="#f1f5f9" />
-          <rect y="5" width="${safeHunger * 1.8}" height="10" rx="5" fill="${getStatColor(safeHunger)}" />
-          
-          <text y="35" class="stat-text">${L.happiness}</text>
-          <rect y="40" width="180" height="10" rx="5" fill="#f1f5f9" />
-          <rect y="40" width="${safeHappiness * 1.8}" height="10" rx="5" fill="${getStatColor(safeHappiness)}" />
+          <text x="180" y="0" class="stat-num" text-anchor="end">${Math.round(safeHunger)}</text>
+          ${bar(5, safeHunger / 100, getStatColor(safeHunger))}
+
+          <text y="32" class="stat-text">${L.happiness}</text>
+          <text x="180" y="32" class="stat-num" text-anchor="end">${Math.round(safeHappiness)}</text>
+          ${bar(37, safeHappiness / 100, getStatColor(safeHappiness))}
+
+          <text y="64" class="stat-text">${escapeHtml(xpLabel)}</text>
+          ${bar(69, xpRatio, 'var(--xp)')}
         </g>
-        
-        <text x="0" y="165" class="footer-text">GitChi • ${safeTrait} • ${L.states[state]} • ${safeXp} XP</text>
+
+        <text x="0" y="168" class="footer-text">${safeTrait}</text>
       </g>
   `;
 
   return `
-    <svg width="420" height="220" viewBox="0 0 420 220" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <svg width="420" height="220" viewBox="0 0 420 220" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img">
       ${safeDashboardUrl ? `<a xlink:href="${safeDashboardUrl}" target="_blank">${content}</a>` : content}
     </svg>
   `.trim();
@@ -123,12 +154,13 @@ export function renderPetCard(pet: Pet, dashboardUrl?: string, locale: CardLocal
 /**
  * Renders a placeholder card when no pet is found.
  */
-export function renderPlaceholderCard(locale: CardLocale = 'en'): string {
+export function renderPlaceholderCard(locale: CardLocale = 'en', theme: CardTheme = 'light'): string {
   const L = CARD_TEXT[locale] ?? CARD_TEXT.en;
   return `
     <svg width="400" height="160" viewBox="0 0 400 160" xmlns="http://www.w3.org/2000/svg">
-      <rect width="400" height="160" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
-      <text x="200" y="85" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="600" fill="#64748b" text-anchor="middle">${L.noPet}</text>
+      <style>${themeCss(theme)}</style>
+      <rect x="0.75" y="0.75" width="398.5" height="158.5" rx="10" fill="var(--bg)" stroke="var(--line)" stroke-width="1.5" />
+      <text x="200" y="85" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="600" fill="var(--meta)" text-anchor="middle">${L.noPet}</text>
     </svg>
   `.trim();
 }

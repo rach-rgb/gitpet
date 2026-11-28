@@ -154,7 +154,7 @@ viewsRouter.get('/dashboard', async (c) => {
         <div class="stack">
             <section class="card card--lg">
                 <div class="pet-hero" style="margin-bottom: 3rem;">
-                    <img class="pet-card-img" src="/api/card/${usernamePath}?lang=${locale}&t=${Date.now()}" alt="${escapeHtml(t('alt_pet_card', { name: pet.name }))}" width="420" height="220"/>
+                    <img class="pet-card-img" src="/api/card/${usernamePath}?lang=${locale}&theme=auto&t=${Date.now()}" alt="${escapeHtml(t('alt_pet_card', { name: pet.name }))}" width="420" height="220"/>
                     <div class="row">
                         <span class="eyebrow">${t('onboard_label_diff')}:</span>
                         <span class="badge badge--${pet.difficulty}">${escapeHtml(difficultyLabel.split(' ')[0])}</span>
