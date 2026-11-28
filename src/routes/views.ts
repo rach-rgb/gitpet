@@ -284,6 +284,7 @@ viewsRouter.get('/dashboard', async (c) => {
                 <details id="tips" class="tips-card" open>
                     <summary class="row-between">
                         <h2 class="row" style="margin: 0; font-size: 1.05rem;"><span class="summary-arrow" aria-hidden="true">▼</span> 💡 ${t('tips_title')}</h2>
+                        <a href="/guide" class="text-sm" style="font-weight: 600;">${t('nav_guide')} →</a>
                     </summary>
                     <ul class="tips-list">
                         ${suggestions.map((s) => `<li><span aria-hidden="true">${s.icon}</span><span>${escapeHtml(s.text)}</span></li>`).join('')}
