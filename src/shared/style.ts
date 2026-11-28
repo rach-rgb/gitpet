@@ -372,6 +372,23 @@ details[open] > summary .summary-arrow { transform: rotate(0deg); }
 .stage-dot-label { font-size: 0.7rem; color: var(--muted); }
 .stage-dot.is-current .stage-dot-label { color: var(--ink); font-weight: 700; }
 
+/* ---------- Share ---------- */
+.share-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 2rem; align-items: start; margin-top: 1rem; }
+.seg { border: none; display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
+.seg legend { width: 100%; margin-bottom: 0.4rem; }
+.seg label { position: relative; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.seg label { padding: 0.35rem 0.8rem; border: 1px solid var(--hairline); border-radius: var(--radius-full); font-size: 0.85rem; font-weight: 600; color: var(--body); background: var(--canvas); transition: all 0.15s; }
+.seg label:has(input:checked) { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.snippet-box { position: relative; }
+.snippet-box .code-snippet { white-space: pre-wrap; padding-right: 6.5rem; margin: 0.25rem 0 0; min-height: 3.5rem; }
+.snippet-copy { position: absolute; top: 0.6rem; right: 0.6rem; }
+.copy-msg { color: var(--success); min-height: 1.25rem; margin: 0.5rem 0 1rem; }
+.copy-msg.is-error { color: var(--danger); }
+.share-preview { display: flex; flex-direction: column; gap: 0.5rem; }
+.share-preview img { width: 100%; height: auto; border-radius: var(--radius-lg); background: repeating-conic-gradient(var(--surface-soft) 0 25%, var(--canvas) 0 50%) 0 0 / 16px 16px; }
+
 /* ---------- Tips ---------- */
 .tips-card { background: var(--warning-soft); border: 1px solid rgba(217, 119, 6, 0.25); border-radius: var(--radius-md); padding: 1rem 1.25rem; margin-bottom: 2.5rem; }
 .tips-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.75rem 1.5rem; margin-top: 0.9rem; }
@@ -392,6 +409,7 @@ footer {
   nav { gap: 1.25rem; }
   .dash-top { grid-template-columns: 1fr; gap: 1.5rem; justify-items: center; }
   .dash-top > .status-panel { width: 100%; max-width: 560px; }
+  .share-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 768px) {
@@ -410,6 +428,8 @@ footer {
   .stack { gap: 1.25rem; }
   .table th, .table td { padding: 0.75rem 0.5rem; font-size: 0.9rem; }
   .code-snippet { padding: 0.75rem; font-size: 0.8rem; }
+  .snippet-box .code-snippet { padding-right: 0.75rem; padding-bottom: 3rem; }
+  .snippet-copy { top: auto; bottom: 0.6rem; }
   .activity-item { flex-direction: column; align-items: stretch; gap: 0.5rem; }
   .activity-meta { text-align: left; display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; padding-left: 2.5rem; }
   .activity-deltas { justify-content: flex-start; }

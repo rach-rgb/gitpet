@@ -31,6 +31,8 @@ const getLocale = (c: any): Locale => {
 
 /** Inline JS string literal safe to embed inside an HTML attribute. */
 const jsAttr = (value: string) => escapeHtml(JSON.stringify(value));
+/** JSON literal safe to embed inside a <script> block. */
+const jsScript = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
 const stageKeys = ['stage0_name', 'stage1_name', 'stage2_name', 'stage3_name', 'stage4_name'] as const;
 const stageName = (t: T, stage: number) => t(stageKeys[Math.max(0, Math.min(4, stage))]);
@@ -261,8 +263,35 @@ viewsRouter.get('/dashboard', async (c) => {
 
                 <h3>${t('dash_share_title')}</h3>
                 <p class="muted text-sm">${t('dash_share_desc')}</p>
-                <div class="code-snippet" id="snippet" onclick="copySnippet()" style="cursor: pointer;">[![GitChi](${origin}/api/card/${usernamePath})](${origin}/dashboard)</div>
-                <p id="copy-msg" class="text-xs" style="color: var(--primary); height: 1rem; opacity: 0; transition: opacity 0.2s; margin-bottom: 1rem;">${t('dash_copied')}</p>
+                <div class="share-grid">
+                    <div>
+                        <fieldset class="seg" aria-label="${escapeHtml(t('share_format'))}">
+                            <legend class="eyebrow">${t('share_format')}</legend>
+                            <label><input type="radio" name="share-format" value="md" checked> Markdown</label>
+                            <label><input type="radio" name="share-format" value="html"> HTML</label>
+                        </fieldset>
+                        <fieldset class="seg">
+                            <legend class="eyebrow">${t('share_theme')}</legend>
+                            <label><input type="radio" name="share-theme" value="auto" checked> ${t('share_theme_auto')}</label>
+                            <label><input type="radio" name="share-theme" value="light"> ${t('share_theme_light')}</label>
+                            <label><input type="radio" name="share-theme" value="dark"> ${t('share_theme_dark')}</label>
+                        </fieldset>
+                        <fieldset class="seg">
+                            <legend class="eyebrow">${t('share_lang')}</legend>
+                            <label><input type="radio" name="share-lang" value="en" ${locale === 'en' ? 'checked' : ''}> English</label>
+                            <label><input type="radio" name="share-lang" value="ko" ${locale === 'ko' ? 'checked' : ''}> 한국어</label>
+                        </fieldset>
+                        <div class="snippet-box">
+                            <pre class="code-snippet" id="snippet" tabindex="0"></pre>
+                            <button type="button" class="btn btn-sm snippet-copy" id="copy-btn">📋 ${t('share_copy')}</button>
+                        </div>
+                        <p id="copy-msg" class="text-xs copy-msg" role="status" aria-live="polite"></p>
+                    </div>
+                    <figure class="share-preview">
+                        <figcaption class="eyebrow">${t('share_preview')}</figcaption>
+                        <img id="share-preview-img" src="/api/card/${usernamePath}?lang=${locale}&theme=auto&v=${lastSync}-${pet.updatedAt}" alt="" width="420" height="220" loading="lazy" />
+                    </figure>
+                </div>
 
                 <details>
                     <summary class="summary-link">${t('dash_how_to')}</summary>
@@ -331,14 +360,55 @@ viewsRouter.get('/dashboard', async (c) => {
                     });
                 } catch (e) {}
             })();
-            function copySnippet() {
-                const text = document.getElementById('snippet').innerText.trim();
-                navigator.clipboard.writeText(text).then(() => {
-                    const msg = document.getElementById('copy-msg');
-                    msg.style.opacity = '1';
-                    setTimeout(() => msg.style.opacity = '0', 2000);
+            (function shareSnippet() {
+                const cardBase = ${jsScript(`${origin}/api/card/${usernamePath}`)};
+                const dashUrl = ${jsScript(`${origin}/dashboard`)};
+                const pick = (name) => document.querySelector('input[name="' + name + '"]:checked').value;
+                const snippetEl = document.getElementById('snippet');
+                const preview = document.getElementById('share-preview-img');
+                const msg = document.getElementById('copy-msg');
+                function render() {
+                    const params = new URLSearchParams();
+                    if (pick('share-theme') !== 'light') params.set('theme', pick('share-theme'));
+                    if (pick('share-lang') !== 'en') params.set('lang', pick('share-lang'));
+                    const qs = params.toString();
+                    const src = cardBase + (qs ? '?' + qs : '');
+                    snippetEl.textContent = pick('share-format') === 'html'
+                        ? '<a href="' + dashUrl + '"><img src="' + src + '" alt="GitChi" width="420" /></a>'
+                        : '[![GitChi](' + src + ')](' + dashUrl + ')';
+                    preview.src = src + (qs ? '&' : '?') + 'preview=' + Date.now();
+                }
+                document.querySelectorAll('.seg input').forEach((el) => el.addEventListener('change', render));
+                render();
+
+                function flash(text, ok) {
+                    msg.textContent = text;
+                    msg.classList.toggle('is-error', !ok);
+                    clearTimeout(flash.timer);
+                    flash.timer = setTimeout(() => { msg.textContent = ''; }, 2500);
+                }
+                function fallbackCopy(text) {
+                    const ta = document.createElement('textarea');
+                    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+                    document.body.appendChild(ta); ta.select();
+                    let ok = false;
+                    try { ok = document.execCommand('copy'); } catch (e) {}
+                    ta.remove();
+                    return ok;
+                }
+                document.getElementById('copy-btn').addEventListener('click', () => {
+                    const text = snippetEl.textContent;
+                    const done = () => flash(${jsScript(t('dash_copied'))}, true);
+                    const fail = () => {
+                        if (fallbackCopy(text)) return done();
+                        const range = document.createRange(); range.selectNodeContents(snippetEl);
+                        const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+                        flash(${jsScript(t('share_copy_failed'))}, false);
+                    };
+                    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fail);
+                    else fail();
                 });
-            }
+            })();
         </script>
     `, { username: safeUsername }, locale, 'dashboard'));
 });
