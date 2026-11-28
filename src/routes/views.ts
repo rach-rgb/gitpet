@@ -34,7 +34,7 @@ viewsRouter.get('/', async (c) => {
         return c.redirect('/dashboard');
     }
 
-    return c.html(renderLayout(t('nav_dashboard'), `
+    return c.html(renderLayout(t('home_title'), `
         <div class="glass-card" style="text-align: center; border: none; padding: 4rem 2rem;">
             <h1 style="font-size: 3rem; margin-bottom: 1.5rem;">${t('home_title')}</h1>
             <p style="font-size: 1.25rem; color: var(--muted); margin-bottom: 3rem; max-width: 600px; margin-left: auto; margin-right: auto;">
@@ -131,7 +131,7 @@ viewsRouter.get('/dashboard', async (c) => {
                 <details open style="margin-bottom: 2rem;">
                     <summary style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; cursor: pointer; list-style: none;">
                         <h2 style="margin: 0; font-size: 1.25rem; display: inline-flex; align-items: center; gap: 0.5rem;">
-                            <span style="font-size: 0.8em; opacity: 0.5;">▼</span> ${t('dash_activity')}
+                            <span class="summary-arrow" aria-hidden="true" style="font-size: 0.8em; opacity: 0.5;">▼</span> ${t('dash_activity')}
                         </h2>
                         <span style="font-size: 0.8rem; color: var(--muted); background: var(--surface-soft); padding: 0.25rem 0.75rem; border-radius: 20px; border: 1px solid var(--hairline);">${t('dash_sync_info')}</span>
                     </summary>

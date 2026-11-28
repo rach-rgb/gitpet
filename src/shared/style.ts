@@ -10,6 +10,7 @@ export const SHARED_STYLE = `
   --body: #3f3f3f;
   --muted: #6a6a6a;
   --hairline: #dddddd;
+  --hairline-soft: #ebebeb;
   --surface-soft: #f7f7f7;
   --surface-strong: #f2f2f2;
   --shadow: rgba(0, 0, 0, 0.02) 0 0 0 1px, rgba(0, 0, 0, 0.04) 0 2px 6px, rgba(0, 0, 0, 0.1) 0 4px 8px;
@@ -146,8 +147,20 @@ input, select {
 }
 
 input:focus, select:focus {
-  border: 2px solid var(--ink);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
 }
+
+a:focus-visible, button:focus-visible, summary:focus-visible, .code-snippet:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+details > summary { list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+.summary-arrow { display: inline-block; transition: transform 0.2s; transform: rotate(-90deg); }
+details[open] > summary .summary-arrow { transform: rotate(0deg); }
 
 footer {
   text-align: center;
@@ -279,7 +292,7 @@ export function renderLayout(title: string, content: string, user?: { username: 
         ${content}
     </main>
     <footer>
-        &copy; 2024 GitChi Project • Powered by Cloudflare Workers & D1
+        &copy; ${new Date().getFullYear()} GitChi Project • Powered by Cloudflare Workers & D1
     </footer>
 </body>
 </html>
