@@ -38,6 +38,10 @@ export const translations = {
     onboard_diff_normal: "보통 (주 3-4회, 약 2개월)",
     onboard_diff_hard: "어려움 (주 5-6회, 약 3개월)",
     onboard_btn_submit: "입양 완료",
+    onboard_name_hint: "최대 20자. 나중에 펫 카드에 표시돼요.",
+    onboard_diff_recommended: "추천",
+    onboard_hatch_title: "입양 후에는?",
+    onboard_hatch_desc: "입양한 뒤 GitHub에 첫 활동(Push, PR, 리뷰 등)을 하면 최대 30분 안에 동기화되어 알이 부화해요. 입양 이전의 활동은 반영되지 않아요.",
 
     guide_title: "펫 성장 가이드",
     guide_subtitle: "GitChi는 실제 GitHub 활동으로 성장합니다. 난이도에 따라 목표 성장 기간과 관리 난이도가 달라집니다.",
@@ -207,6 +211,10 @@ export const translations = {
     onboard_diff_normal: "Normal (3-4 days/week, about 2 months)",
     onboard_diff_hard: "Hard (5-6 days/week, about 3 months)",
     onboard_btn_submit: "Finalize Adoption",
+    onboard_name_hint: "Up to 20 characters. Shown on your pet card.",
+    onboard_diff_recommended: "Recommended",
+    onboard_hatch_title: "What happens next?",
+    onboard_hatch_desc: "After adopting, your first GitHub activity (push, PR, review…) is picked up within 30 minutes and the egg hatches. Activity from before adoption does not count.",
 
     guide_title: "Pet Raising Guide",
     guide_subtitle: "GitChi grows from real GitHub activity. Difficulty changes both the target growth timeline and maintenance pressure.",

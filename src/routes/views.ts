@@ -516,19 +516,39 @@ viewsRouter.get('/onboarding', async (c) => {
     if (pet) return c.redirect('/dashboard');
 
     return c.html(renderLayout(t('onboard_title'), `
-        <section class="card">
+        <section class="card" style="max-width: 720px; margin: 0 auto;">
             <h1>${t('onboard_title')}</h1>
             <p class="page-intro">${t('onboard_desc')}</p>
             <form action="/api/pet" method="POST">
                 <label class="form-label" for="pet-name">${t('onboard_label_name')}</label>
-                <input id="pet-name" name="name" placeholder="${escapeHtml(t('onboard_name_placeholder'))}" required maxlength="20"/>
+                <input id="pet-name" name="name" placeholder="${escapeHtml(t('onboard_name_placeholder'))}" required maxlength="20" aria-describedby="pet-name-hint" autocomplete="off" style="margin-bottom: 0.35rem;"/>
+                <p id="pet-name-hint" class="muted text-xs" style="margin-bottom: 1.5rem;">${t('onboard_name_hint')}</p>
 
-                <label class="form-label" for="pet-difficulty">${t('onboard_label_diff')}</label>
-                <select id="pet-difficulty" name="difficulty">
-                    <option value="easy">${t('onboard_diff_easy')}</option>
-                    <option value="normal" selected>${t('onboard_diff_normal')}</option>
-                    <option value="hard">${t('onboard_diff_hard')}</option>
-                </select>
+                <fieldset class="diff-picker">
+                    <legend class="form-label">${t('onboard_label_diff')}</legend>
+                    ${([
+                        { key: 'easy', icon: '🌱', label: t('onboard_diff_easy'), desc: t('guide_diff_table_easy') },
+                        { key: 'normal', icon: '⚖️', label: t('onboard_diff_normal'), desc: t('guide_diff_table_normal') },
+                        { key: 'hard', icon: '🔥', label: t('onboard_diff_hard'), desc: t('guide_diff_table_hard') },
+                    ] as const).map((d) => {
+                        const [name, rest = ''] = d.label.split(' (');
+                        return `
+                    <label class="diff-option diff-option--${d.key}">
+                        <input type="radio" name="difficulty" value="${d.key}" ${d.key === 'normal' ? 'checked' : ''} />
+                        <span class="diff-option-head">
+                            <span aria-hidden="true">${d.icon}</span> ${escapeHtml(name)}
+                            ${d.key === 'normal' ? `<span class="diff-option-tag">${t('onboard_diff_recommended')}</span>` : ''}
+                        </span>
+                        <span class="diff-option-sub">${escapeHtml(rest.replace(/\)$/, ''))}</span>
+                        <span class="diff-option-desc">${escapeHtml(d.desc)}</span>
+                    </label>`;
+                    }).join('')}
+                </fieldset>
+
+                <div class="panel" style="margin-bottom: 1.5rem;">
+                    <h3 class="row">🥚 ${t('onboard_hatch_title')}</h3>
+                    <p class="muted text-sm">${t('onboard_hatch_desc')}</p>
+                </div>
 
                 <button type="submit" class="btn btn-block">${t('onboard_btn_submit')}</button>
             </form>

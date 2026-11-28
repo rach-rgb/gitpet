@@ -247,7 +247,7 @@ h3 { font-size: 1.05rem; color: var(--ink); margin-bottom: 0.5rem; font-weight: 
 }
 
 /* ---------- Forms ---------- */
-label.form-label { display: block; margin-bottom: 0.5rem; font-weight: 600; }
+.form-label { display: block; margin-bottom: 0.5rem; font-weight: 600; }
 
 input, select {
   width: 100%;
@@ -336,6 +336,25 @@ details[open] > summary .summary-arrow { transform: rotate(0deg); }
 .diff-tile-title { font-weight: 800; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; }
 .diff-tile-desc { font-size: 0.9rem; color: var(--muted); }
 
+/* ---------- Difficulty picker ---------- */
+.diff-picker { border: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.75rem; margin-bottom: 1.5rem; }
+.diff-picker legend { grid-column: 1 / -1; }
+.diff-option {
+  position: relative; display: flex; flex-direction: column; gap: 0.3rem; cursor: pointer;
+  padding: 1rem; border: 1.5px solid var(--hairline); border-radius: var(--radius-md); background: var(--canvas);
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.diff-option:hover { border-color: var(--muted); }
+.diff-option input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.diff-option-head { font-weight: 800; display: flex; align-items: center; gap: 0.4rem; color: var(--ink); }
+.diff-option-tag { margin-left: auto; font-size: 0.7rem; font-weight: 700; padding: 0.1rem 0.5rem; border-radius: var(--radius-full); background: var(--info-soft); color: var(--info); }
+.diff-option-sub { font-size: 0.85rem; font-weight: 600; color: var(--body); }
+.diff-option-desc { font-size: 0.8rem; color: var(--muted); }
+.diff-option--easy:has(input:checked) { border-color: var(--success); background: var(--success-soft); }
+.diff-option--normal:has(input:checked) { border-color: var(--info); background: var(--info-soft); }
+.diff-option--hard:has(input:checked) { border-color: var(--danger); background: var(--danger-soft); }
+.diff-option:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+
 /* ---------- Pet card image ---------- */
 .pet-hero { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
 .pet-card-img { border-radius: var(--radius-lg); width: 100%; max-width: 420px; box-shadow: var(--shadow); }
@@ -375,7 +394,7 @@ details[open] > summary .summary-arrow { transform: rotate(0deg); }
 /* ---------- Toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 300;
-  display: flex; align-items: center; gap: 0.6rem; max-width: calc(100vw - 2rem);
+  display: flex; align-items: center; gap: 0.6rem; width: max-content; max-width: calc(100vw - 2rem);
   padding: 0.75rem 0.75rem 0.75rem 1rem; border-radius: var(--radius-md);
   background: var(--ink); color: var(--canvas); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
   font-size: 0.9rem; font-weight: 500; animation: toast-in 0.25s ease-out; transition: opacity 0.3s, transform 0.3s;
