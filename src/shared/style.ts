@@ -50,6 +50,41 @@ export const SHARED_STYLE = `
   --shadow: rgba(0, 0, 0, 0.02) 0 0 0 1px, rgba(0, 0, 0, 0.04) 0 2px 6px, rgba(0, 0, 0, 0.1) 0 4px 8px;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --canvas: #121212;
+    --surface-soft: #1c1c1e;
+    --surface-strong: #26262a;
+    --surface-raised: #18181a;
+    --ink: #f2f2f2;
+    --body: #d4d4d4;
+    --muted: #a0a0a0;
+    --hairline: #333336;
+    --hairline-soft: #2a2a2d;
+    --primary: #ff5a76;
+    --primary-active: #ff385c;
+    --on-primary: #ffffff;
+    --success: #34d399;
+    --success-soft: rgba(52, 211, 153, 0.12);
+    --warning: #fbbf24;
+    --warning-soft: rgba(251, 191, 36, 0.12);
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.1);
+    --danger-line: rgba(248, 113, 113, 0.3);
+    --info: #60a5fa;
+    --info-soft: rgba(96, 165, 250, 0.12);
+    --neutral: #94a3b8;
+    --neutral-soft: rgba(148, 163, 184, 0.14);
+    --stat-food: #fb923c;
+    --stat-happy: #facc15;
+    --track: #2e2e32;
+    --shadow: rgba(0, 0, 0, 0.4) 0 0 0 1px, rgba(0, 0, 0, 0.5) 0 4px 12px;
+  }
+  .btn-danger { color: #1a0a06; }
+  .btn-danger:hover { background: #fca5a5; }
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
