@@ -6,7 +6,7 @@ import { Database } from '../shared/db';
  * Adheres to .agent/clean-code.md conventions.
  */
 
-const EVOLUTION_THRESHOLDS: Record<Difficulty, Record<number, { days: number, xp: number }>> = {
+export const EVOLUTION_THRESHOLDS: Record<Difficulty, Record<number, { days: number, xp: number }>> = {
     easy: {
         0: { days: 0, xp: 1 },
         1: { days: 7, xp: 120 },

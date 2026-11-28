@@ -7,6 +7,7 @@ import { Locale, getT } from '../shared/i18n';
 import { encodePathSegment, escapeHtml, getSafeLocale } from '../shared/security';
 
 import { getCookie } from 'hono/cookie';
+import { buildSuggestions } from '../pet/suggestions';
 
 export const viewsRouter = new Hono<{ Bindings: Bindings }>({ strict: false });
 
@@ -91,6 +92,8 @@ viewsRouter.get('/dashboard', async (c) => {
         if (t.includes('fork')) return '🌱';
         return '⚡';
     };
+
+    const suggestions = buildSuggestions(pet, locale, now);
 
     return c.html(renderLayout(t('nav_dashboard'), `
         <div class="glass-card" style="margin-bottom: 2rem; position: relative; padding: 3rem;">
@@ -233,7 +236,31 @@ viewsRouter.get('/dashboard', async (c) => {
             </div>
         </div>
 
+        <aside id="tips-box" role="dialog" aria-labelledby="tips-title" style="position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 200; width: min(360px, calc(100vw - 2rem)); background: var(--canvas); border: 1px solid var(--hairline); border-radius: 16px; box-shadow: var(--shadow); padding: 1.25rem 1.25rem 1rem; animation: tips-in 0.35s ease-out;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; flex-wrap: nowrap;">
+                <strong id="tips-title" style="font-size: 1rem; color: var(--ink);">💡 ${t('tips_title')}</strong>
+                <button type="button" onclick="closeTips()" aria-label="${t('tips_close')}" style="background: none; border: none; font-size: 1.25rem; line-height: 1; cursor: pointer; color: var(--muted); padding: 0.25rem;">&times;</button>
+            </div>
+            <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.6rem;">
+                ${suggestions.map((s) => `
+                <li style="display: flex; gap: 0.6rem; align-items: flex-start; flex-wrap: nowrap; font-size: 0.875rem; color: var(--body); line-height: 1.45;">
+                    <span style="flex-shrink: 0;">${s.icon}</span>
+                    <span>${escapeHtml(s.text)}</span>
+                </li>`).join('')}
+            </ul>
+        </aside>
+        <style>
+            @keyframes tips-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+            #tips-box.hide { opacity: 0; transform: translateY(12px); transition: opacity 0.2s, transform 0.2s; pointer-events: none; }
+            @media (max-width: 768px) { #tips-box { right: 1rem !important; bottom: 1rem !important; } }
+        </style>
+
         <script>
+            function closeTips() {
+                const box = document.getElementById('tips-box');
+                box.classList.add('hide');
+                setTimeout(() => box.remove(), 200);
+            }
             function copySnippet() {
                 const text = document.getElementById('snippet').innerText.trim();
                 navigator.clipboard.writeText(text).then(() => {
