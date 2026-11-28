@@ -1,4 +1,4 @@
-import { Locale, getT } from './i18n';
+import { Locale, TKey, getT } from './i18n';
 import { escapeHtml, getSafeLocale } from './security';
 
 /**
@@ -372,6 +372,19 @@ details[open] > summary .summary-arrow { transform: rotate(0deg); }
 .stage-dot-label { font-size: 0.7rem; color: var(--muted); }
 .stage-dot.is-current .stage-dot-label { color: var(--ink); font-weight: 700; }
 
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 300;
+  display: flex; align-items: center; gap: 0.6rem; max-width: calc(100vw - 2rem);
+  padding: 0.75rem 0.75rem 0.75rem 1rem; border-radius: var(--radius-md);
+  background: var(--ink); color: var(--canvas); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  font-size: 0.9rem; font-weight: 500; animation: toast-in 0.25s ease-out; transition: opacity 0.3s, transform 0.3s;
+}
+.toast .btn-icon { color: inherit; opacity: 0.7; }
+.toast--error { background: var(--danger); color: #fff; }
+.toast--hide { opacity: 0; transform: translate(-50%, 10px); }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
 /* ---------- Modal ---------- */
 dialog.modal {
   border: 1px solid var(--hairline); border-radius: 16px; padding: 0; margin: auto;
@@ -462,12 +475,51 @@ footer {
 
 export type NavKey = 'home' | 'dashboard' | 'guide' | 'onboarding';
 
+/** Whitelisted ?notice= keys that can be shown as a toast after a redirect. */
+const NOTICES: Record<string, { key: TKey; kind: 'success' | 'error' }> = {
+  private_on: { key: 'notice_private_on', kind: 'success' },
+  private_off: { key: 'notice_private_off', kind: 'success' },
+  pet_created: { key: 'notice_pet_created', kind: 'success' },
+  pet_reset: { key: 'notice_pet_reset', kind: 'success' },
+  pet_retired: { key: 'notice_pet_retired', kind: 'success' },
+  account_deleted: { key: 'notice_account_deleted', kind: 'success' },
+  logged_out: { key: 'notice_logged_out', kind: 'success' },
+  err_confirm: { key: 'notice_err_confirm', kind: 'error' },
+  err_name: { key: 'notice_err_name', kind: 'error' },
+  err_generic: { key: 'notice_err_generic', kind: 'error' },
+};
+
+function renderToast(notice: string | undefined, t: ReturnType<typeof getT>): string {
+  const n = notice ? NOTICES[notice] : undefined;
+  if (!n) return '';
+  return `
+    <div id="toast" class="toast toast--${n.kind}" role="${n.kind === 'error' ? 'alert' : 'status'}">
+      <span aria-hidden="true">${n.kind === 'error' ? '⚠️' : '✅'}</span>
+      <span>${escapeHtml(t(n.key))}</span>
+      <button type="button" class="btn-icon" aria-label="${escapeHtml(t('toast_close'))}" onclick="this.parentElement.remove()">&times;</button>
+    </div>
+    <script>
+      (function () {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('notice');
+          history.replaceState(null, '', url.pathname + url.search + url.hash);
+        } catch (e) {}
+        setTimeout(function () {
+          const el = document.getElementById('toast');
+          if (el) { el.classList.add('toast--hide'); setTimeout(function () { el.remove(); }, 300); }
+        }, ${n.kind === 'error' ? 8000 : 5000});
+      })();
+    </script>`;
+}
+
 export function renderLayout(
   title: string,
   content: string,
   user?: { username: string },
   locale: Locale = 'ko',
   active?: NavKey,
+  notice?: string,
 ): string {
   const safeLocale = getSafeLocale(locale);
   const t = getT(safeLocale);
@@ -507,6 +559,7 @@ export function renderLayout(
     <main>
         ${content}
     </main>
+    ${renderToast(notice, t)}
     <footer>
         &copy; ${new Date().getFullYear()} GitChi Project • Powered by Cloudflare Workers &amp; D1
     </footer>

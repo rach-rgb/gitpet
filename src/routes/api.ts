@@ -55,7 +55,7 @@ apiRouter.post('/user/settings', async (c) => {
         return c.redirect('/auth/login?private=true');
     } else {
         await db.updateUserSettings(user.userId, false);
-        return c.redirect('/dashboard');
+        return c.redirect('/dashboard?notice=private_off');
     }
 });
 
@@ -67,12 +67,12 @@ apiRouter.post('/user/delete', async (c) => {
     const { confirm } = await c.req.parseBody();
     const typed = typeof confirm === 'string' ? confirm.trim().toLowerCase() : '';
     if (typed !== user.githubUsername.toLowerCase()) {
-        return c.json({ error: 'Please type your GitHub username to confirm' }, 400);
+        return c.redirect('/dashboard?notice=err_confirm');
     }
 
     await db.deleteUser(user.userId);
     deleteCookie(c, 'session', { path: '/' });
-    return c.redirect('/');
+    return c.redirect('/?notice=account_deleted');
 });
 
 apiRouter.post('/pet/reset', async (c) => {
@@ -82,15 +82,15 @@ apiRouter.post('/pet/reset', async (c) => {
 
     const { confirm } = await c.req.parseBody();
     if (confirm !== 'RESET') {
-        return c.json({ error: 'Reset was not confirmed' }, 400);
+        return c.redirect('/dashboard?notice=err_confirm');
     }
 
     const pet = await db.fetchPet(user.userId);
     if (pet) {
         await db.deletePet(pet.petId);
     }
-    
-    return c.redirect('/onboarding');
+
+    return c.redirect('/onboarding?notice=pet_reset');
 });
 
 apiRouter.post('/pet', async (c) => {
@@ -99,10 +99,10 @@ apiRouter.post('/pet', async (c) => {
     if (!user) return c.redirect('/auth/login');
 
     const { name, difficulty = 'normal' } = await c.req.parseBody();
-    if (!name || typeof name !== 'string') return c.json({ error: 'Valid pet name required' }, 400);
+    if (!name || typeof name !== 'string') return c.redirect('/onboarding?notice=err_name');
 
     const petName = sanitizePetName(name);
-    if (!petName) return c.json({ error: 'Valid pet name required' }, 400);
+    if (!petName) return c.redirect('/onboarding?notice=err_name');
 
     const existingPet = await db.fetchPet(user.userId);
     if (existingPet) return c.redirect('/dashboard');
@@ -113,7 +113,7 @@ apiRouter.post('/pet', async (c) => {
         difficulty: getSafeDifficulty(difficulty),
     });
 
-    return c.redirect('/dashboard');
+    return c.redirect('/dashboard?notice=pet_created');
 });
 
 apiRouter.post('/pet/retire', async (c) => {
@@ -132,9 +132,10 @@ apiRouter.post('/pet/retire', async (c) => {
 
         const { retirePet } = await import('../pet/prestige');
         await retirePet(db, petId);
-        return c.redirect('/dashboard');
+        return c.redirect('/onboarding?notice=pet_retired');
     } catch (error) {
-        return c.json({ error: (error as Error).message }, 400);
+        console.error('Retire failed:', error);
+        return c.redirect('/dashboard?notice=err_generic');
     }
 });
 

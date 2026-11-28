@@ -38,5 +38,5 @@ authRouter.post('/logout', async (c) => {
         await db.deleteSession(sessionCookie);
     }
     deleteCookie(c, 'session', { path: '/' });
-    return c.redirect('/');
+    return c.redirect('/?notice=logged_out');
 });

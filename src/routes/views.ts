@@ -97,7 +97,7 @@ viewsRouter.get('/', async (c) => {
                 <p class="muted">${t('home_card2_desc')}</p>
             </div>
         </div>
-    `, user ? { username: user.githubUsername } : undefined, locale, 'home'));
+    `, user ? { username: user.githubUsername } : undefined, locale, 'home', c.req.query('notice')));
 });
 
 viewsRouter.get('/dashboard', async (c) => {
@@ -502,7 +502,7 @@ viewsRouter.get('/dashboard', async (c) => {
                 });
             })();
         </script>
-    `, { username: safeUsername }, locale, 'dashboard'));
+    `, { username: safeUsername }, locale, 'dashboard', c.req.query('notice')));
 });
 
 viewsRouter.get('/onboarding', async (c) => {
@@ -533,7 +533,7 @@ viewsRouter.get('/onboarding', async (c) => {
                 <button type="submit" class="btn btn-block">${t('onboard_btn_submit')}</button>
             </form>
         </section>
-    `, { username: user.githubUsername }, locale, 'onboarding'));
+    `, { username: user.githubUsername }, locale, 'onboarding', c.req.query('notice')));
 });
 
 viewsRouter.get('/guide', async (c) => {
@@ -623,5 +623,5 @@ viewsRouter.get('/guide', async (c) => {
                 </div>
             </section>
         </div>
-    `, user ? { username: user.githubUsername } : undefined, locale, 'guide'));
+    `, user ? { username: user.githubUsername } : undefined, locale, 'guide', c.req.query('notice')));
 });
