@@ -259,6 +259,15 @@ export class Database {
         return result.results || [];
     }
 
+    /** All evolution records of a pet, oldest first. */
+    async fetchEvolutions(petId: string): Promise<Array<{ log_id: string; notes: string | null; scored_at: number }>> {
+        const result = await this.db
+            .prepare(`SELECT log_id, notes, scored_at FROM activity_log WHERE pet_id = ? AND event_type = 'evolution' ORDER BY scored_at ASC`)
+            .bind(petId)
+            .all<{ log_id: string; notes: string | null; scored_at: number }>();
+        return result.results || [];
+    }
+
     async hasEvolvedToday(petId: string): Promise<boolean> {
         const result = await this.db.prepare(`
             SELECT scored_at FROM activity_log 
@@ -285,8 +294,8 @@ export class Database {
             INSERT INTO activity_log (
                 log_id, user_id, pet_id, event_type, github_event_id, repo_name,
                 hunger_delta, happiness_delta, xp_delta,
-                multiplier, scored_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                multiplier, notes, scored_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).bind(
             activity.logId || crypto.randomUUID(),
             activity.userId,
@@ -298,6 +307,7 @@ export class Database {
             activity.happinessDelta,
             activity.xpDelta,
             activity.multiplier,
+            activity.notes,
             activity.scoredAt
         ).run();
     }

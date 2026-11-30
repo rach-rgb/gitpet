@@ -28,6 +28,19 @@ export const EVOLUTION_THRESHOLDS: Record<Difficulty, Record<number, { days: num
 };
 
 /**
+ * Resolves the stage each evolution record reached. Records must be oldest first.
+ * Records saved without notes are numbered by their order (1, 2, 3, 4).
+ */
+export function resolveEvolutionStages<R extends { notes: string | null }>(records: R[]): Array<R & { stage: PetStage }> {
+    let previous = 0;
+    return records.map((record) => {
+        const noted = Number(record.notes?.match(/\d+/)?.[0] ?? 0);
+        previous = Math.min(4, noted || previous + 1);
+        return { ...record, stage: previous as PetStage };
+    });
+}
+
+/**
  * Evaluates if a pet is ready to evolve to the next stage.
  */
 export async function checkEvolution(db: Database, pet: Pet): Promise<void> {
