@@ -9,7 +9,7 @@ import { encodePathSegment, escapeHtml, getSafeLocale } from '../shared/security
 import { getCookie } from 'hono/cookie';
 import { buildSuggestions } from '../pet/suggestions';
 import { PENALTY_THRESHOLD, REWARDS, STREAK_BONUS_EVERY } from '../pet/rewards';
-import { EVOLUTION_THRESHOLDS } from '../pet/evolution';
+import { EVOLUTION_THRESHOLDS, resolveEvolutionStages } from '../pet/evolution';
 
 const SYNC_INTERVAL_SEC = 30 * 60;
 
@@ -121,6 +121,8 @@ viewsRouter.get('/dashboard', async (c) => {
     const now = Math.floor(Date.now() / 1000);
     const sevenDaysAgo = now - 7 * 24 * 60 * 60;
     const activities = await db.fetchActivitySince(user.userId, sevenDaysAgo);
+    const evolutions = resolveEvolutionStages(await db.fetchEvolutions(pet.petId));
+    const stageByLogId = new Map(evolutions.map((e) => [e.log_id, e.stage]));
 
     const getEventIcon = (type: string) => {
         const t = type.toLowerCase();
@@ -154,7 +156,7 @@ viewsRouter.get('/dashboard', async (c) => {
     const renderActivity = (a: any) => {
         let detail: string = a.repo_name || 'GitChi';
         if (a.event_type === 'evolution') {
-            const stage = Number(String(a.notes || '').match(/\d+/)?.[0] ?? 0);
+            const stage = stageByLogId.get(a.log_id) ?? pet.stage;
             detail = t('ev_evolved_to', { stage: stageName(t, stage) });
         } else if (a.event_type === 'streak_bonus') {
             const days = Number(String(a.notes || '').match(/\((\d+)/)?.[1] ?? STREAK_BONUS_EVERY);
@@ -235,11 +237,25 @@ viewsRouter.get('/dashboard', async (c) => {
                    </ul>`}`;
     }
 
-    const stageTrack = [0, 1, 2, 3, 4].map((i) => `
+    // Server renders UTC; the client script re-formats into the viewer's local date.
+    const renderDate = (ts: number, cls: string) => {
+        const iso = new Date(ts * 1000).toISOString();
+        return `<time class="${cls} local-date" datetime="${iso}" title="${iso.slice(0, 10)}">${iso.slice(5, 10).replace('-', '/')}</time>`;
+    };
+    const stageDates = new Map<number, number>(evolutions.map((e) => [e.stage, e.scored_at]));
+    stageDates.set(0, pet.bornAt);
+    if (pet.hatchedAt) stageDates.set(1, pet.hatchedAt);
+    const daysTogether = Math.floor(Math.max(0, now - pet.bornAt) / 86400) + 1;
+
+    const stageTrack = [0, 1, 2, 3, 4].map((i) => {
+        const reachedAt = i <= pet.stage ? stageDates.get(i) : undefined;
+        return `
         <li class="stage-dot ${i < pet.stage ? 'is-done' : i === pet.stage ? 'is-current' : ''}" ${i === pet.stage ? 'aria-current="step"' : ''}>
             <span class="stage-dot-mark">${i < pet.stage ? '✓' : i}</span>
             <span class="stage-dot-label">${stageName(t, i)}</span>
-        </li>`).join('');
+            ${reachedAt ? renderDate(reachedAt, 'stage-dot-date') : ''}
+        </li>`;
+    }).join('');
 
     const traitLabel = pet.trait ? t(`trait_${pet.trait}` as 'trait_lone_coder') : t('status_trait_pending');
     const penalty = pet.hunger < PENALTY_THRESHOLD.hunger || pet.happiness < PENALTY_THRESHOLD.happiness;
@@ -251,6 +267,7 @@ viewsRouter.get('/dashboard', async (c) => {
                 <span class="badge badge--${pet.difficulty}">${escapeHtml(difficultyLabel.split(' ')[0])}</span>
             </div>
             <dl class="status-meta">
+                <div><dt>${t('status_together_label')}</dt><dd>📅 ${t('status_together', { n: daysTogether })}</dd></div>
                 <div><dt>${t('status_trait')}</dt><dd>${traitLabel}</dd></div>
                 <div><dt>${t('status_streak_label')}</dt><dd>🔥 ${pet.streakCurrent > 0 ? t('status_streak', { n: pet.streakCurrent }) : t('status_streak_none')} <span class="muted text-xs">· ${t('status_streak_longest', { n: pet.streakLongest })}</span></dd></div>
             </dl>
@@ -452,6 +469,14 @@ viewsRouter.get('/dashboard', async (c) => {
                 document.querySelectorAll('time.local-time').forEach((el) => {
                     const d = new Date(el.getAttribute('datetime'));
                     if (!isNaN(d.getTime())) el.textContent = fmt.format(d);
+                });
+                const shortDate = new Intl.DateTimeFormat(document.documentElement.lang, { month: 'numeric', day: 'numeric' });
+                const fullDate = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'long' });
+                document.querySelectorAll('time.local-date').forEach((el) => {
+                    const d = new Date(el.getAttribute('datetime'));
+                    if (isNaN(d.getTime())) return;
+                    el.textContent = shortDate.format(d);
+                    el.title = fullDate.format(d);
                 });
             })();
             (function rememberTipsState() {

@@ -394,6 +394,7 @@ details[open] > summary .summary-arrow { transform: rotate(0deg); }
 .stage-dot.is-done .stage-dot-mark { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .stage-dot.is-current .stage-dot-mark { border-color: var(--primary); color: var(--primary); box-shadow: 0 0 0 4px rgba(255, 56, 92, 0.15); }
 .stage-dot-label { font-size: 0.7rem; color: var(--muted); }
+.stage-dot-date { font-size: 0.65rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .stage-dot.is-current .stage-dot-label { color: var(--ink); font-weight: 700; }
 
 /* ---------- Toast ---------- */
