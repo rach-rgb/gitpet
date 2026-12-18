@@ -8,7 +8,7 @@ import { encodePathSegment, escapeHtml, getSafeLocale } from '../shared/security
 
 import { getCookie } from 'hono/cookie';
 import { buildSuggestions } from '../pet/suggestions';
-import { PENALTY_THRESHOLD, REWARDS, STREAK_BONUS_EVERY } from '../pet/rewards';
+import { CONDITION_PENALTY_THRESHOLD, CONDITION_PER_ACTIVITY, REWARDS, STREAK_BONUS_EVERY } from '../pet/rewards';
 import { EVOLUTION_THRESHOLDS, resolveEvolutionStages } from '../pet/evolution';
 
 const SYNC_INTERVAL_SEC = 30 * 60;
@@ -168,8 +168,7 @@ viewsRouter.get('/dashboard', async (c) => {
 
         const deltas = [];
         if (a.xp_delta > 0) deltas.push(`<span class="delta-xp">+${a.xp_delta} XP</span>`);
-        if (a.hunger_delta > 0) deltas.push(`<span class="delta-food">+${a.hunger_delta} ${t('stat_food')}</span>`);
-        if (a.happiness_delta > 0) deltas.push(`<span class="delta-happy">+${a.happiness_delta} ${t('stat_happy')}</span>`);
+        if (a.hunger_delta > 0) deltas.push(`<span class="delta-food">+${a.hunger_delta} ${t('stat_condition')}</span>`);
 
         return `
             <li class="activity-item">
@@ -258,7 +257,20 @@ viewsRouter.get('/dashboard', async (c) => {
     }).join('');
 
     const traitLabel = pet.trait ? t(`trait_${pet.trait}` as 'trait_lone_coder') : t('status_trait_pending');
-    const penalty = pet.hunger < PENALTY_THRESHOLD.hunger || pet.happiness < PENALTY_THRESHOLD.happiness;
+    const penalty = pet.condition < CONDITION_PENALTY_THRESHOLD;
+
+    // Visible trait progress: share of activity per style (only meaningful until the trait locks).
+    const tally = pet.trait ? null : await db.fetchTraitTally(user.userId);
+    const styleScores = [
+        { icon: '🦉', label: t('style_coder'), score: tally?.soloCommitScore ?? 0 },
+        { icon: '🐕', label: t('style_collaborator'), score: tally?.socialScore ?? 0 },
+        { icon: '📐', label: t('style_explorer'), score: tally?.diversityScore ?? 0 },
+    ];
+    const styleTotal = styleScores.reduce((sum, x) => sum + x.score, 0);
+    const traitStyleHtml = pet.trait || styleTotal <= 0 ? '' : `
+        <p class="text-xs muted" style="margin: 0.25rem 0 0;">${styleScores
+            .map((x) => `${x.icon} ${escapeHtml(x.label)} ${Math.round((x.score / styleTotal) * 100)}%`)
+            .join(' · ')}</p>`;
 
     const statusPanel = `
         <div class="status-panel">
@@ -268,12 +280,11 @@ viewsRouter.get('/dashboard', async (c) => {
             </div>
             <dl class="status-meta">
                 <div><dt>${t('status_together_label')}</dt><dd>📅 ${t('status_together', { n: daysTogether })}</dd></div>
-                <div><dt>${t('status_trait')}</dt><dd>${traitLabel}</dd></div>
+                <div><dt>${t('status_trait')}</dt><dd>${traitLabel}${traitStyleHtml}</dd></div>
                 <div><dt>${t('status_streak_label')}</dt><dd>🔥 ${pet.streakCurrent > 0 ? t('status_streak', { n: pet.streakCurrent }) : t('status_streak_none')} <span class="muted text-xs">· ${t('status_streak_longest', { n: pet.streakLongest })}</span></dd></div>
             </dl>
             ${pet.isDormant ? `<p class="alert alert--info">💤 ${t('status_dormant')}</p>` : penalty ? `<p class="alert alert--warn">⚠️ ${t('status_penalty')}</p>` : ''}
-            ${statBar(t('guide_fullness'), pet.hunger, '')}
-            ${statBar(t('guide_happiness'), pet.happiness, '')}
+            ${statBar(t('stat_condition'), pet.condition, '')}
             <hr class="divider" style="margin: 1.25rem 0;" />
             <ol class="stage-track" aria-label="${escapeHtml(t('guide_life_title'))}">${stageTrack}</ol>
             ${evolutionHtml}
@@ -599,20 +610,19 @@ viewsRouter.get('/guide', async (c) => {
     const locale = getLocale(c);
     const t = getT(locale);
 
-    const formatReward = (r: { hunger: number; happiness: number; xp: number }) => [
-        r.hunger > 0 ? `+${r.hunger} ${t('guide_fullness')}` : '',
-        r.happiness > 0 ? `+${r.happiness} ${t('guide_happiness')}` : '',
-        r.xp > 0 ? `+${r.xp} XP` : '',
-    ].filter(Boolean).join(', ');
-    const rewardRows: Array<[string, { hunger: number; happiness: number; xp: number }, string?]> = [
-        [t('action_push'), REWARDS.push, t('action_push_note', { q: REWARDS.pushQualityXp, h: REWARDS.pushDescriptive.hunger, x: REWARDS.pushDescriptive.xp })],
+    const styleLabel = (axis: 'coder' | 'collaborator' | 'explorer') => t(`style_${axis}` as 'style_coder');
+    const formatReward = (r: { xp: number; axis?: 'coder' | 'collaborator' | 'explorer' }) => [
+        `+${r.xp} XP`,
+        r.axis ? styleLabel(r.axis) : '',
+    ].filter(Boolean).join(' · ');
+    const rewardRows: Array<[string, { xp: number; axis?: 'coder' | 'collaborator' | 'explorer' }, string?]> = [
+        [t('action_push'), REWARDS.push],
         [t('action_pr_open'), REWARDS.prOpened],
         [t('action_pr_merge'), REWARDS.prMerged],
         [t('action_review'), REWARDS.review],
         [t('action_comment'), REWARDS.comment],
         [t('action_create_fork'), REWARDS.createFork],
         [t('action_issue_close'), REWARDS.issueClosed],
-        [t('action_multi_repo'), REWARDS.multiRepo],
         [t('action_streak', { n: STREAK_BONUS_EVERY }), REWARDS.streak],
     ];
 
@@ -630,8 +640,7 @@ viewsRouter.get('/guide', async (c) => {
             <section class="card">
                 <h2>${t('guide_stats_title')}</h2>
                 <div class="grid-2" style="margin-top: 1rem;">
-                    <div><h3>${t('guide_fullness')}</h3><p class="muted">${t('guide_fullness_desc')}</p></div>
-                    <div><h3>${t('guide_happiness')}</h3><p class="muted">${t('guide_happiness_desc')}</p></div>
+                    <div><h3>${t('stat_condition')}</h3><p class="muted">${t('guide_condition_desc', { c: CONDITION_PER_ACTIVITY, t: CONDITION_PENALTY_THRESHOLD })}</p></div>
                     <div><h3>${t('guide_xp')}</h3><p class="muted">${t('guide_xp_desc')}</p></div>
                 </div>
             </section>
@@ -663,7 +672,7 @@ viewsRouter.get('/guide', async (c) => {
                         </tbody>
                     </table>
                 </div>
-                <p class="muted text-xs" style="margin-top: 1rem;">${t('guide_table_note')}</p>
+                <p class="muted text-xs" style="margin-top: 1rem;">${t('guide_table_note', { t: CONDITION_PENALTY_THRESHOLD })}</p>
             </section>
 
             <section class="card">

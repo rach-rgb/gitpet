@@ -24,8 +24,7 @@ function mapPet(row: any): Pet {
         name: row.name,
         stage: row.stage,
         trait: row.trait,
-        hunger: row.hunger,
-        happiness: row.happiness,
+        condition: row.hunger,
         xp: row.xp,
         streakCurrent: row.streak_current,
         streakLongest: row.streak_longest,
@@ -122,7 +121,7 @@ export class Database {
 
     async updatePetStats(petId: string, stats: Partial<Pet>): Promise<void> {
         const mapping: Record<string, string> = {
-            hunger: 'hunger', happiness: 'happiness', xp: 'xp',
+            condition: 'hunger', xp: 'xp',
             stage: 'stage', trait: 'trait', streakCurrent: 'streak_current',
             streakLongest: 'streak_longest', isDormant: 'is_dormant',
             streakLastDate: 'streak_last_date', dormantSince: 'dormant_since',
@@ -303,8 +302,8 @@ export class Database {
             activity.eventType,
             activity.githubEventId,
             activity.repoName,
-            activity.hungerDelta,
-            activity.happinessDelta,
+            activity.conditionDelta,
+            0,
             activity.xpDelta,
             activity.multiplier,
             activity.notes,

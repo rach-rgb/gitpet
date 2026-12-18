@@ -20,9 +20,9 @@ GitChi는 단순한 위젯이 아닙니다. 당신의 코딩 생활을 그대로
 펫이 성장하면서 당신의 코딩 스타일에 따라 고유한 **특성(Trait)**을 갖게 됩니다:
 - **🦉 Lone Coder**: 혼자서 저장소를 지배하는 솔로 워리어.
 - **🐕 Collaborator**: PR과 리뷰를 통해 팀워크를 발휘하는 협업가.
-- **⚒️ Craftsman**: 대규모 변경 사항과 코드 품질에 집중하는 장인.
+- **⚒️ Craftsman**: 대규모 변경 사항과 코드 품질에 집중하는 장인.  _(신규 펫에는 더 이상 부여되지 않음)_
 - **📐 Architect**: 다양한 프로젝트를 관리하며 설계를 중시하는 설계자.
-- **🏃 Sprinter**: 매일 쉬지 않고 연속 기록을 이어가는 꾸준한 러너.
+- **🏃 Sprinter**: 매일 쉬지 않고 연속 기록을 이어가는 꾸준한 러너.  _(신규 펫에는 더 이상 부여되지 않음)_
 
 #### 3. 실시간 진화 📈
 펫은 5단계를 거쳐 성장합니다: **알 → 새끼 → 청소년 → 성체 → 장로**.
@@ -71,9 +71,9 @@ Your journey begins with an **Egg**. To hatch it, you simply need to make your f
 As your pet grows, it develops a unique **Trait** based on your coding style:
 - **🦉 Lone Coder**: For the solo warriors who dominate their own repositories.
 - **🐕 Collaborator**: For the team players who thrive on PRs and reviews.
-- **⚒️ Craftsman**: For those who focus on high-quality, large-scale changes.
+- **⚒️ Craftsman**: For those who focus on high-quality, large-scale changes. _(no longer assigned to new pets)_
 - **📐 Architect**: For the planners who maintain diversity across many projects.
-- **🏃 Sprinter**: For the consistent coders who never break their daily streak.
+- **🏃 Sprinter**: For the consistent coders who never break their daily streak. _(no longer assigned to new pets)_
 
 #### 3. Real-Time Evolution 📈
 Your pet goes through 5 life stages: **Egg → Hatchling → Fledgling → Adult → Elder**.
@@ -108,7 +108,8 @@ Copy the markdown snippet from your dashboard and paste it into your **GitHub Pr
 
 ## 💖 Keep Your Pet Happy
 
-- **Fullness**: Increased by making commits.
-- **Happiness**: Increased by collaborating on PRs and reviews.
+- **Condition**: Restored by +10 for every activity (push, PR, review, ...) and decays over time. Below 40, XP gain is halved.
+- **XP**: Basic activity +10, collaboration +15, merged PR +25.
+- **Trait**: Decided at the Fledgling stage by the style you did most — coding, teamwork, or exploring.
 
 **Happy Coding with GitChi!** 🚀

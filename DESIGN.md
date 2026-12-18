@@ -48,8 +48,8 @@ theme-specific rules.
 
 | Token | Use |
 |---|---|
-| `--stat-food` | Fullness deltas |
-| `--stat-happy` | Happiness deltas |
+| `--stat-food` | Condition deltas |
+| `--stat-happy` | (unused, kept for old markup) |
 | `--stat-xp` | XP deltas (= `--primary`) |
 | `--track` | Empty part of meters |
 
@@ -131,7 +131,7 @@ size:
 | `lang` | `en`, `ko` | `en` |
 
 Layout: logo top-left, sprite on the left; name, level · difficulty and a
-state icon/label on the right; fullness and happiness meters with values;
+state icon/label on the right; a condition meter with value;
 XP progress toward the next evolution; trait in the footer. Card colours are
 CSS variables inside the SVG so themes only swap the variable block.
 

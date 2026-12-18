@@ -2,7 +2,9 @@ import { Database } from '../shared/db';
 import { decryptToken } from '../shared/utils';
 import { Pet, Difficulty } from '../shared/types';
 import { checkEvolution } from './evolution';
-import { PENALTY_THRESHOLD, REWARDS, STREAK_BONUS_EVERY, XP_MULTIPLIER } from './rewards';
+import {
+    CONDITION_PENALTY_THRESHOLD, CONDITION_PER_ACTIVITY, REWARDS, Reward, STREAK_BONUS_EVERY, TraitAxis, XP_MULTIPLIER,
+} from './rewards';
 
 /**
  * Main synchronization and decay logic.
@@ -28,28 +30,20 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
             const events = await fetchEvents(user.github_username, accessToken, !!user.allow_private_repos);
 
             // 3. Process events and calculate deltas
-            let hungerBonus = 0;
-            let happinessBonus = 0;
+            let conditionBonus = 0;
             let xpGain = 0;
-
-            let soloScore = 0;
-            let socialScore = 0;
-            let qualityScore = 0;
-            let diversityScore = 0;
+            const axisScore: Record<TraitAxis, number> = { coder: 0, collaborator: 0, explorer: 0 };
 
             let xpMult: number = XP_MULTIPLIER[pet.difficulty] ?? 1.0;
-            
-            // Apply Hungry/Sad penalty to XP gain
-            if (pet.hunger < PENALTY_THRESHOLD.hunger || pet.happiness < PENALTY_THRESHOLD.happiness) {
+
+            // Low condition halves XP gain
+            if (pet.condition < CONDITION_PENALTY_THRESHOLD) {
                 xpMult *= 0.5;
             }
 
-            const repoNames = new Set<string>();
-            let addedStreakScore = 0;
-
             for (const event of events) {
                 if (await db.isEventProcessed(event.id, user.user_id)) continue;
-                
+
                 // Ignore events that occurred before the pet was created
                 const eventTime = new Date(event.created_at).getTime() / 1000;
                 if (eventTime < pet.bornAt) {
@@ -57,84 +51,17 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
                     continue;
                 }
 
-                let eHunger = 0;
-                let eHappiness = 0;
-                let eXp = 0;
-                let soloE = 0, socialE = 0, qualityE = 0, diversityE = 0;
+                const reward = rewardForEvent(event);
 
-                if (event.type === 'PushEvent') {
-                    const commits = event.payload.commits || [];
-                    let hasTests = false;
-                    let hasDescriptiveMsg = false;
-
-                    for (const commit of commits) {
-                        const msg = commit.message.toLowerCase();
-                        if (msg.includes('test') || msg.includes('spec') || msg.includes('fix')) {
-                            hasTests = true;
-                        }
-                        if (commit.message.length > 20) {
-                            hasDescriptiveMsg = true;
-                        }
-                    }
-
-                    eHunger = REWARDS.push.hunger;
-                    eHappiness = REWARDS.push.happiness;
-                    if (hasTests) {
-                        eXp = (REWARDS.push.xp + REWARDS.pushQualityXp) * xpMult;
-                        qualityE = 2.0;
-                    } else {
-                        eXp = REWARDS.push.xp * xpMult;
-                        soloE = 1.0;
-                    }
-
-                    if (hasDescriptiveMsg) {
-                        eHunger += REWARDS.pushDescriptive.hunger;
-                        eXp += REWARDS.pushDescriptive.xp * xpMult;
-                        qualityE += 0.5;
-                    }
-
-                    if (event.repo?.name) repoNames.add(event.repo.name);
-                } else if (event.type === 'PullRequestEvent') {
-                    const action = event.payload.action;
-                    const merged = event.payload.pull_request?.merged;
-
-                    if (action === 'opened') {
-                        eHunger = REWARDS.prOpened.hunger;
-                        eHappiness = REWARDS.prOpened.happiness;
-                        eXp = REWARDS.prOpened.xp * xpMult;
-                        socialE = 1.0;
-                    } else if (action === 'closed' && merged) {
-                        eHunger = REWARDS.prMerged.hunger;
-                        eHappiness = REWARDS.prMerged.happiness;
-                        eXp = REWARDS.prMerged.xp * xpMult;
-                        socialE = 2.0;
-                    }
-                } else if (event.type === 'IssueCommentEvent' || event.type === 'PullRequestReviewCommentEvent' || event.type === 'PullRequestReviewEvent') {
-                    const r = event.type === 'PullRequestReviewEvent' ? REWARDS.review : REWARDS.comment;
-                    eHunger = r.hunger;
-                    eHappiness = r.happiness;
-                    eXp = r.xp * xpMult;
-                    socialE = 1.5;
-                } else if (event.type === 'CreateEvent' || event.type === 'ForkEvent') {
-                    eHunger = REWARDS.createFork.hunger;
-                    eHappiness = REWARDS.createFork.happiness;
-                    eXp = REWARDS.createFork.xp * xpMult;
-                    diversityE = 2.0;
-                } else if (event.type === 'IssuesEvent' && event.payload.action === 'closed') {
-                    eHappiness = REWARDS.issueClosed.happiness;
-                    eXp = REWARDS.issueClosed.xp * xpMult;
-                    diversityE = 1.5;
-                }
-
-                if (eHunger > 0 || eHappiness > 0 || eXp > 0) {
+                if (reward) {
+                    const eXp = reward.xp * xpMult;
                     await db.logActivity({
                         userId: user.user_id,
                         petId: pet.petId,
                         eventType: event.type,
                         githubEventId: event.id,
                         repoName: event.repo?.name || null,
-                        hungerDelta: eHunger,
-                        happinessDelta: eHappiness,
+                        conditionDelta: CONDITION_PER_ACTIVITY,
                         xpDelta: Math.floor(eXp),
                         multiplier: xpMult,
                         scoredAt: eventTime,
@@ -144,23 +71,12 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
                         notes: null
                     });
 
-                    hungerBonus += eHunger;
-                    happinessBonus += eHappiness;
+                    conditionBonus += CONDITION_PER_ACTIVITY;
                     xpGain += eXp;
-                    soloScore += soloE;
-                    socialScore += socialE;
-                    qualityScore += qualityE;
-                    diversityScore += diversityE;
+                    axisScore[reward.axis] += 1;
                 }
 
                 await db.markEventProcessed(event.id, user.user_id);
-            }
-
-            if (repoNames.size >= 2) {
-                hungerBonus += REWARDS.multiRepo.hunger;
-                happinessBonus += REWARDS.multiRepo.happiness;
-                xpGain += REWARDS.multiRepo.xp * xpMult;
-                diversityScore += 1.0;
             }
 
             // Streak Calculation
@@ -183,12 +99,7 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
                         newStreakLongest = newStreakCurrent;
                     }
                     
-                    // Accumulate streak score only on the first activity of a new day
-                    addedStreakScore = newStreakCurrent * 0.5;
-                    
                     if (newStreakCurrent > 0 && newStreakCurrent % STREAK_BONUS_EVERY === 0) {
-                        hungerBonus += REWARDS.streak.hunger;
-                        happinessBonus += REWARDS.streak.happiness;
                         xpGain += REWARDS.streak.xp * xpMult;
                         
                         await db.logActivity({
@@ -197,8 +108,7 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
                             eventType: 'streak_bonus',
                             githubEventId: null,
                             repoName: null,
-                            hungerDelta: REWARDS.streak.hunger,
-                            happinessDelta: REWARDS.streak.happiness,
+                            conditionDelta: 0,
                             xpDelta: Math.floor(REWARDS.streak.xp * xpMult),
                             multiplier: xpMult,
                             scoredAt: now,
@@ -222,11 +132,11 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
             const currentTally = await db.fetchTraitTally(user.user_id);
             if (!currentTally || !currentTally.isLocked) {
                 await db.upsertTraitTally(user.user_id, {
-                    soloCommitScore: (currentTally?.soloCommitScore || 0) + soloScore,
-                    socialScore: (currentTally?.socialScore || 0) + socialScore,
-                    qualityScore: (currentTally?.qualityScore || 0) + qualityScore,
-                    diversityScore: (currentTally?.diversityScore || 0) + diversityScore,
-                    streakScore: (currentTally?.streakScore || 0) + addedStreakScore
+                    soloCommitScore: (currentTally?.soloCommitScore || 0) + axisScore.coder,
+                    socialScore: (currentTally?.socialScore || 0) + axisScore.collaborator,
+                    qualityScore: currentTally?.qualityScore || 0,
+                    diversityScore: (currentTally?.diversityScore || 0) + axisScore.explorer,
+                    streakScore: currentTally?.streakScore || 0
                 });
             }
 
@@ -235,14 +145,12 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
             const hourlyDecayRate = getDifficultyHourlyDecay(pet.difficulty);
             const decay = hoursElapsed * hourlyDecayRate;
 
-            const updatedHunger = Math.max(0, Math.min(100, pet.hunger + hungerBonus - decay));
-            const updatedHappiness = Math.max(0, Math.min(100, pet.happiness + happinessBonus - decay));
+            const updatedCondition = Math.max(0, Math.min(100, pet.condition + conditionBonus - decay));
             const shouldWake = xpGain > 0 && pet.isDormant;
-            const shouldSleep = xpGain === 0 && updatedHunger <= 0 && updatedHappiness <= 0 && !pet.isDormant;
+            const shouldSleep = xpGain === 0 && updatedCondition <= 0 && !pet.isDormant;
 
             const updatedStats: Partial<Pet> = {
-                hunger: updatedHunger,
-                happiness: updatedHappiness,
+                condition: updatedCondition,
                 xp: pet.xp + xpGain,
                 streakCurrent: newStreakCurrent,
                 streakLongest: newStreakLongest,
@@ -277,6 +185,24 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
     }
 }
 
+/** Maps a GitHub event to its reward, or null when the event earns nothing. */
+export function rewardForEvent(event: any): Reward | null {
+    switch (event.type) {
+        case 'PushEvent': return REWARDS.push;
+        case 'PullRequestEvent':
+            if (event.payload.action === 'opened') return REWARDS.prOpened;
+            if (event.payload.action === 'closed' && event.payload.pull_request?.merged) return REWARDS.prMerged;
+            return null;
+        case 'PullRequestReviewEvent': return REWARDS.review;
+        case 'IssueCommentEvent':
+        case 'PullRequestReviewCommentEvent': return REWARDS.comment;
+        case 'CreateEvent':
+        case 'ForkEvent': return REWARDS.createFork;
+        case 'IssuesEvent': return event.payload.action === 'closed' ? REWARDS.issueClosed : null;
+        default: return null;
+    }
+}
+
 async function fetchEvents(username: string, token: string, allowPrivate: boolean): Promise<any[]> {
     const endpoint = allowPrivate
         ? `https://api.github.com/users/${username}/events`
@@ -300,10 +226,6 @@ async function fetchEvents(username: string, token: string, allowPrivate: boolea
 function getDifficultyHourlyDecay(difficulty: Difficulty): number {
     // Difficulty controls maintenance pressure; evolution thresholds control total growth time.
     // Current decay: easy 10 points / 7 days, normal 10 / 3 days, hard 10 / 2 days.
-    // 사용자 요청사항 반영: 난이도 하락 (스탯 10점 감소 기준)
-    // - 쉬움: 7일(168시간)마다 스탯 감소
-    // - 보통: 3일(72시간)마다 스탯 감소
-    // - 어려움: 1일(24시간)마다 스탯 감소
     switch (difficulty) {
         case 'easy': return 10 / 168;
         case 'normal': return 10 / 72;

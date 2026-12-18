@@ -2,32 +2,42 @@
  * Single source of truth for activity rewards.
  * Used by the sync engine (scoring) and by the guide / tips UI (display),
  * so the numbers shown to users never drift from the real logic.
+ *
+ * Rules in one line each:
+ *  - XP: every activity gives XP by tier (basic / collaboration / achievement).
+ *  - Condition: every XP-earning activity restores CONDITION_PER_ACTIVITY.
+ *  - Trait: every activity adds +1 to one of three styles (coder / collaborator / explorer).
  */
+export type TraitAxis = 'coder' | 'collaborator' | 'explorer';
+
 export interface Reward {
-    hunger: number;
-    happiness: number;
     xp: number;
+    axis: TraitAxis;
 }
 
+export const XP_TIER = { basic: 10, collab: 15, achievement: 25 } as const;
+
 export const REWARDS = {
-    push: { hunger: 15, happiness: 10, xp: 10 },
-    /** Extra XP when a pushed commit message mentions test/fix. */
-    pushQualityXp: 5,
-    /** Extra fullness/XP when a commit message is longer than 20 characters. */
-    pushDescriptive: { hunger: 5, xp: 5 },
-    prOpened: { hunger: 10, happiness: 15, xp: 15 },
-    prMerged: { hunger: 15, happiness: 30, xp: 25 },
-    review: { hunger: 0, happiness: 20, xp: 15 },
-    comment: { hunger: 0, happiness: 20, xp: 15 },
-    createFork: { hunger: 5, happiness: 15, xp: 10 },
-    issueClosed: { hunger: 0, happiness: 15, xp: 10 },
-    multiRepo: { hunger: 8, happiness: 14, xp: 20 },
-    streak: { hunger: 15, happiness: 15, xp: 30 },
-} as const;
+    push: { xp: XP_TIER.basic, axis: 'coder' },
+    createFork: { xp: XP_TIER.basic, axis: 'explorer' },
+    issueClosed: { xp: XP_TIER.basic, axis: 'explorer' },
+    prOpened: { xp: XP_TIER.collab, axis: 'collaborator' },
+    review: { xp: XP_TIER.collab, axis: 'collaborator' },
+    comment: { xp: XP_TIER.collab, axis: 'collaborator' },
+    prMerged: { xp: XP_TIER.achievement, axis: 'collaborator' },
+    /** Bonus XP only; the streak never changes condition or trait. */
+    streak: { xp: 30 },
+} as const satisfies Record<string, { xp: number; axis?: TraitAxis }>;
+
+/** Condition restored by each XP-earning activity (capped at 100). */
+export const CONDITION_PER_ACTIVITY = 10;
 
 export const STREAK_BONUS_EVERY = 5;
 
 export const XP_MULTIPLIER = { easy: 1.2, normal: 1.0, hard: 0.8 } as const;
 
-/** Fullness / happiness thresholds below which XP gain is halved. */
-export const PENALTY_THRESHOLD = { hunger: 40, happiness: 30 } as const;
+/** Condition below which XP gain is halved. */
+export const CONDITION_PENALTY_THRESHOLD = 40;
+
+/** Which stored tally column each visible axis feeds. */
+export const AXIS_TRAIT = { coder: 'lone_coder', collaborator: 'collaborator', explorer: 'architect' } as const;

@@ -24,8 +24,8 @@ export interface Pet {
     name: string;
     stage: PetStage;
     trait: PetTrait | null;
-    hunger: number;
-    happiness: number;
+    /** Single care meter (0-100). Stored in the legacy `hunger` column. */
+    condition: number;
     xp: number;
     streakCurrent: number;
     streakLongest: number;
@@ -49,8 +49,7 @@ export interface ActivityLog {
     eventType: string;
     githubEventId: string | null;
     repoName: string | null;
-    hungerDelta: number;
-    happinessDelta: number;
+    conditionDelta: number;
     xpDelta: number;
     commitCount: number | null;
     linesChanged: number | null;

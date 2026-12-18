@@ -1,5 +1,6 @@
 import { Difficulty, Pet, PetStage, PetTrait } from '../shared/types';
 import { Database } from '../shared/db';
+import { AXIS_TRAIT } from './rewards';
 
 /**
  * Evolution and Trait Locking logic.
@@ -98,8 +99,7 @@ export async function checkEvolution(db: Database, pet: Pet): Promise<void> {
             eventType: 'evolution',
             githubEventId: null,
             repoName: null,
-            hungerDelta: 0,
-            happinessDelta: 0,
+            conditionDelta: 0,
             xpDelta: 0,
             multiplier: 1.0,
             scoredAt: now,
@@ -119,12 +119,12 @@ async function determineTrait(db: Database, userId: string): Promise<PetTrait> {
     const tally = await db.fetchTraitTally(userId);
     if (!tally) return 'lone_coder';
 
+    // Only the three visible styles decide a trait. craftsman/sprinter remain
+    // valid for pets that already locked them (sprites + legacy data).
     const candidates = [
-        { trait: 'craftsman' as PetTrait, score: tally.qualityScore || 0 },
-        { trait: 'collaborator' as PetTrait, score: tally.socialScore || 0 },
-        { trait: 'lone_coder' as PetTrait, score: tally.soloCommitScore || 0 },
-        { trait: 'architect' as PetTrait, score: tally.diversityScore || 0 },
-        { trait: 'sprinter' as PetTrait, score: tally.streakScore || 0 },
+        { trait: AXIS_TRAIT.coder as PetTrait, score: tally.soloCommitScore || 0 },
+        { trait: AXIS_TRAIT.collaborator as PetTrait, score: tally.socialScore || 0 },
+        { trait: AXIS_TRAIT.explorer as PetTrait, score: tally.diversityScore || 0 },
     ];
 
     const highestScore = Math.max(...candidates.map((candidate) => candidate.score));

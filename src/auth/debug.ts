@@ -4,6 +4,7 @@ import { signSession } from '../shared/utils';
 import { Database } from '../shared/db';
 import { PetStage, PetTrait } from '../shared/types';
 import { escapeHtml, requireSameOrigin } from '../shared/security';
+import { CONDITION_PER_ACTIVITY, REWARDS } from '../pet/rewards';
 
 type Bindings = {
     DB: D1Database;
@@ -47,8 +48,7 @@ debugApp.post('/stats', async (c) => {
     if (!pet) return c.text('Pet not found', 404);
 
     await db.updatePetStats(pet.petId, {
-        hunger: parseFloat(body.hunger as string),
-        happiness: parseFloat(body.happiness as string),
+        condition: parseFloat(body.condition as string),
         xp: parseInt(body.xp as string),
         stage: parseInt(body.stage as string) as PetStage,
         trait: body.trait as PetTrait,
@@ -68,12 +68,11 @@ debugApp.post('/activity', async (c) => {
     const pet = await db.fetchPet(MOCK_USER_ID);
     if (!pet) return c.text('Pet not found', 404);
 
-    let hunger = 0, happiness = 0, xp = 0;
-
-    if (type === 'PUSH') { hunger = 15; happiness = 5; xp = 10; }
-    else if (type === 'PR_OPEN') { hunger = 10; happiness = 15; xp = 15; }
-    else if (type === 'PR_MERGE') { hunger = 15; happiness = 30; xp = 25; }
-    else if (type === 'REVIEW') { hunger = 5; happiness = 20; xp = 15; }
+    const xpByType: Record<string, number> = {
+        PUSH: REWARDS.push.xp, PR_OPEN: REWARDS.prOpened.xp, PR_MERGE: REWARDS.prMerged.xp, REVIEW: REWARDS.review.xp,
+    };
+    const xp = xpByType[type] ?? 0;
+    const condition = xp > 0 ? CONDITION_PER_ACTIVITY : 0;
 
     await db.logActivity({
         userId: MOCK_USER_ID,
@@ -81,8 +80,7 @@ debugApp.post('/activity', async (c) => {
         eventType: type,
         githubEventId: `debug-${Date.now()}`,
         repoName: 'debug/repo',
-        hungerDelta: hunger,
-        happinessDelta: happiness,
+        conditionDelta: condition,
         xpDelta: xp,
         multiplier: 1.0,
         scoredAt: Math.floor(Date.now() / 1000),
@@ -93,8 +91,7 @@ debugApp.post('/activity', async (c) => {
     });
 
     await db.updatePetStats(pet.petId, {
-        hunger: Math.max(0, Math.min(100, pet.hunger + hunger)),
-        happiness: Math.max(0, Math.min(100, pet.happiness + happiness)),
+        condition: Math.max(0, Math.min(100, pet.condition + condition)),
         xp: pet.xp + xp
     });
 
@@ -169,12 +166,8 @@ debugApp.get('/', async (c) => {
                         <form action="/debug/stats" method="POST" style="display: flex; flex-direction: column; gap: 1rem;">
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                                 <div>
-                                    <label style="display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Hunger (0-100)</label>
-                                    <input type="number" name="hunger" value="${pet?.hunger || 100}" step="1" min="0" max="100" />
-                                </div>
-                                <div>
-                                    <label style="display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Happiness (0-100)</label>
-                                    <input type="number" name="happiness" value="${pet?.happiness || 100}" step="1" min="0" max="100" />
+                                    <label style="display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Condition (0-100)</label>
+                                    <input type="number" name="condition" value="${pet?.condition ?? 100}" step="1" min="0" max="100" />
                                 </div>
                                 <div>
                                     <label style="display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">XP</label>

@@ -22,20 +22,23 @@ Only one evolution beyond hatching can occur per calendar day.
 
 ## Activity & Scoring
 
-Every GitHub event maps to stat and XP gains. Difficulty modifies XP gain, while stat decay controls maintenance pressure.
+Three numbers, each with one rule:
 
-| Event Type | Base XP | Fullness | Happiness | Trait Signal |
-|---|---:|---:|---:|---|
-| PushEvent | +10 | +15 | +10 | Solo coder |
-| PushEvent with test/spec/fix message | +15 | +15 | +10 | Craftsman |
-| Descriptive commit message | +5 | +5 | 0 | Craftsman |
-| PullRequest opened | +15 | +10 | +15 | Collaborator |
-| PullRequest merged | +25 | +15 | +30 | Collaborator |
-| Review / comment | +15 | 0 | +20 | Collaborator |
-| Create / Fork | +10 | +5 | +15 | Architect |
-| Issue closed | +10 | 0 | +15 | Architect |
-| Activity across 2+ repos in one sync | +20 | +8 | +14 | Architect |
-| 5-day streak bonus | +30 | +15 | +15 | Sprinter |
+- **XP** — every activity earns XP by tier (scaled by the difficulty multiplier).
+- **Condition** (0–100) — every XP-earning activity restores +10; it decays over time by difficulty.
+- **Style** — every activity adds +1 to one of three styles, which decide the trait.
+
+| Event Type | Tier | XP | Style |
+|---|---|---:|---|
+| Push | Basic | +10 | Coding |
+| Create / Fork | Basic | +10 | Exploring |
+| Issue closed | Basic | +10 | Exploring |
+| PR opened | Collaboration | +15 | Teamwork |
+| Review / comment | Collaboration | +15 | Teamwork |
+| PR merged | Achievement | +25 | Teamwork |
+| 5-day streak bonus | Bonus | +30 | - |
+
+The streak bonus gives XP only. It does not change condition or style.
 
 ## Difficulty Effects
 
@@ -45,30 +48,30 @@ Every GitHub event maps to stat and XP gains. Difficulty modifies XP gain, while
 | Normal | 3-4 days per week | ~60 days | 1.0x | 10 points / 3 days |
 | Hard | 5-6 days per week | ~90 days | 0.8x | 10 points / 2 days |
 
-If Fullness drops below 40 or Happiness drops below 30, the pet becomes Hungry or Sad and XP gain is reduced by 50%.
+If Condition drops below 40, XP gain is reduced by 50%.
 
 ## Trait Determination
 
-Traits are determined at Stage 2 based on cumulative activity patterns before the trait lock.
+The trait is determined at Stage 2 from the style activity counted before the lock. The dashboard shows the current share of each style until then.
 
-Trait signals:
+| Style | Activities | Trait |
+|---|---|---|
+| Coding | Push | Lone Coder |
+| Teamwork | PR opened/merged, review, comment | Collaborator |
+| Exploring | Create / Fork, issue closed | Architect |
 
-1. Craftsman: high quality score from tests, fixes, and descriptive commits.
-2. Collaborator: high social score from PRs, reviews, and comments.
-3. Lone Coder: high solo commit score from push activity.
-4. Architect: high diversity score from repositories, issues, forks, and creation events.
-5. Sprinter: high streak score from consistent daily activity.
+If styles tie for the highest score, GitChi chooses one deterministically from the tied styles using the user ID. If no activity exists yet, the fallback trait is Lone Coder.
 
-If multiple traits tie for the highest score, GitChi chooses one deterministically from the tied traits using the user ID. If no trait signal exists yet, the fallback trait is Lone Coder.
+Craftsman and Sprinter are no longer assigned. Pets that already locked them keep their trait and sprites.
 
 ## Dormant State
 
-If a pet reaches 0 Fullness and 0 Happiness with no new XP-gaining activity during sync, it becomes dormant. Any later XP-gaining activity wakes it up and clears the dormant timestamp.
+If a pet reaches 0 Condition with no new XP-gaining activity during sync, it becomes dormant. Any later XP-gaining activity wakes it up and clears the dormant timestamp.
 
 ## Technical Flow
 
 1. GitHub activity is fetched during scheduled sync.
-2. New events are converted into stat, XP, streak, and trait-score deltas.
+2. New events are converted into condition, XP, streak, and style deltas.
 3. Pet stats and trait tallies are persisted.
 4. Evolution is checked against the difficulty-specific threshold table.
 5. Evolution is logged and a dashboard notification is created.

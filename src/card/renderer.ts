@@ -8,6 +8,7 @@ import eggSprite from '../sprites/shared/egg.json';
 import hatchlingSprite from '../sprites/shared/hatchling.json';
 import { traitSprites } from '../sprites';
 import { EVOLUTION_THRESHOLDS } from '../pet/evolution';
+import { CONDITION_PENALTY_THRESHOLD } from '../pet/rewards';
 
 /**
  * Basic SVG renderer for the Pet card.
@@ -15,14 +16,14 @@ import { EVOLUTION_THRESHOLDS } from '../pet/evolution';
  */
 const CARD_TEXT = {
   en: {
-    fullness: 'Fullness', happiness: 'Happiness', noPet: 'No Pet Found', nextEvo: 'Next evolution', maxStage: 'Final stage reached',
+    condition: 'Condition', noPet: 'No Pet Found', nextEvo: 'Next evolution', maxStage: 'Final stage reached',
     egg: 'Egg', youngling: 'Youngling',
     states: { healthy: 'HEALTHY', hungry: 'HUNGRY', sad: 'SAD', dormant: 'ASLEEP', neutral: 'OK' },
     traits: { lone_coder: 'Lone Coder', collaborator: 'Collaborator', craftsman: 'Craftsman', architect: 'Architect', sprinter: 'Sprinter' },
     difficulty: { easy: 'EASY', normal: 'NORMAL', hard: 'HARD' },
   },
   ko: {
-    fullness: '포만감', happiness: '행복도', noPet: '펫을 찾을 수 없어요', nextEvo: '다음 진화', maxStage: '최종 단계 도달',
+    condition: '컨디션', noPet: '펫을 찾을 수 없어요', nextEvo: '다음 진화', maxStage: '최종 단계 도달',
     egg: '알', youngling: '해츨링',
     states: { healthy: '건강', hungry: '배고픔', sad: '우울', dormant: '잠듦', neutral: '보통' },
     traits: { lone_coder: '론 코더', collaborator: '협업가', craftsman: '장인', architect: '설계자', sprinter: '스프린터' },
@@ -48,14 +49,13 @@ const STATE_ICON = { healthy: '😊', hungry: '🍖', sad: '😢', dormant: '�
 
 export function renderPetCard(pet: Pet, dashboardUrl?: string, locale: CardLocale = 'en', theme: CardTheme = 'light'): string {
   const L = CARD_TEXT[locale] ?? CARD_TEXT.en;
-  const { name, hunger, happiness, xp, difficulty, stage, trait, isDormant } = pet;
+  const { name, condition, xp, difficulty, stage, trait, isDormant } = pet;
   const level = Math.floor(Math.sqrt(xp / 10));
   const safeName = escapeHtml(name);
   const safeDifficulty = escapeHtml(L.difficulty[difficulty] ?? String(difficulty).toUpperCase());
   const safeTrait = escapeHtml(trait ? (L.traits[trait] ?? trait) : (stage === 0 ? L.egg : L.youngling));
   const safeDashboardUrl = dashboardUrl ? escapeHtml(dashboardUrl) : undefined;
-  const safeHunger = Math.max(0, Math.min(100, Number(hunger) || 0));
-  const safeHappiness = Math.max(0, Math.min(100, Number(happiness) || 0));
+  const safeCondition = Math.max(0, Math.min(100, Number(condition) || 0));
   const safeXp = Math.max(0, Number(xp) || 0);
 
   const renderer = new SpriteRenderer();
@@ -63,9 +63,8 @@ export function renderPetCard(pet: Pet, dashboardUrl?: string, locale: CardLocal
   // 1. Determine Health State
   let state: 'healthy' | 'hungry' | 'sad' | 'dormant' | 'neutral' = 'neutral';
   if (isDormant) state = 'dormant';
-  else if (safeHunger < 40) state = 'hungry';
-  else if (safeHappiness < 30) state = 'sad';
-  else if (safeHunger >= 70 && safeHappiness >= 70) state = 'healthy';
+  else if (safeCondition < CONDITION_PENALTY_THRESHOLD) state = 'hungry';
+  else if (safeCondition >= 70) state = 'healthy';
 
   const palette = renderer.getPaletteForState(trait, state, pet.petId, stage);
 
@@ -128,16 +127,12 @@ export function renderPetCard(pet: Pet, dashboardUrl?: string, locale: CardLocal
         <text x="180" y="22" class="state-text" text-anchor="end">${STATE_ICON[state]} ${L.states[state]}</text>
 
         <g transform="translate(0, 44)">
-          <text y="0" class="stat-text">${L.fullness}</text>
-          <text x="180" y="0" class="stat-num" text-anchor="end">${Math.round(safeHunger)}</text>
-          ${bar(5, safeHunger / 100, getStatColor(safeHunger))}
+          <text y="0" class="stat-text">${L.condition}</text>
+          <text x="180" y="0" class="stat-num" text-anchor="end">${Math.round(safeCondition)}</text>
+          ${bar(5, safeCondition / 100, getStatColor(safeCondition))}
 
-          <text y="32" class="stat-text">${L.happiness}</text>
-          <text x="180" y="32" class="stat-num" text-anchor="end">${Math.round(safeHappiness)}</text>
-          ${bar(37, safeHappiness / 100, getStatColor(safeHappiness))}
-
-          <text y="64" class="stat-text">${escapeHtml(xpLabel)}</text>
-          ${bar(69, xpRatio, 'var(--xp)')}
+          <text y="40" class="stat-text">${escapeHtml(xpLabel)}</text>
+          ${bar(45, xpRatio, 'var(--xp)')}
         </g>
 
         <text x="0" y="168" class="footer-text">${safeTrait}</text>

@@ -39,8 +39,8 @@ CREATE TABLE IF NOT EXISTS pets (
   name                TEXT    NOT NULL,
   stage               INTEGER NOT NULL DEFAULT 0,
   trait               TEXT,
-  hunger              REAL    NOT NULL DEFAULT 100.0,
-  happiness           REAL    NOT NULL DEFAULT 100.0,
+  hunger              REAL    NOT NULL DEFAULT 100.0, -- legacy name; this is the single "condition" meter
+  happiness           REAL    NOT NULL DEFAULT 100.0, -- deprecated, no longer read or updated
   xp                  INTEGER NOT NULL DEFAULT 0,
   streak_current      INTEGER NOT NULL DEFAULT 0,
   streak_longest      INTEGER NOT NULL DEFAULT 0,
