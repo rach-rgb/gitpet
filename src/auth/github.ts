@@ -1,4 +1,12 @@
 /**
+ * True when an `X-OAuth-Scopes` header value grants access to private repos.
+ */
+export function hasRepoScope(scopesHeader: string | null): boolean {
+    if (!scopesHeader) return false;
+    return scopesHeader.split(',').map((s) => s.trim()).includes('repo');
+}
+
+/**
  * GitHub OAuth helper class for handling OAuth flows.
  * Adheres to .agent/clean-code.md naming conventions.
  */
@@ -49,7 +57,7 @@ export class GithubAuth {
     /**
      * Fetches the user data from GitHub using an access token.
      */
-    async fetchUserData(accessToken: string): Promise<{ id: number; login: string }> {
+    async fetchUserData(accessToken: string): Promise<{ id: number; login: string; hasRepoScope: boolean }> {
         const response = await fetch('https://api.github.com/user', {
             headers: {
                 'Authorization': `token ${accessToken}`,
@@ -62,6 +70,7 @@ export class GithubAuth {
             throw new Error('Failed to fetch user data from GitHub');
         }
 
-        return await response.json() as { id: number; login: string };
+        const user = await response.json() as { id: number; login: string };
+        return { ...user, hasRepoScope: hasRepoScope(response.headers.get('x-oauth-scopes')) };
     }
 }

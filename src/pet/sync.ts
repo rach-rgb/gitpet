@@ -1,6 +1,7 @@
 import { Database } from '../shared/db';
 import { decryptToken } from '../shared/utils';
 import { Pet, Difficulty } from '../shared/types';
+import { hasRepoScope } from '../auth/github';
 import { checkEvolution } from './evolution';
 import { PENALTY_THRESHOLD, REWARDS, STREAK_BONUS_EVERY, XP_MULTIPLIER } from './rewards';
 
@@ -25,7 +26,12 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
             const accessToken = await decryptToken(user.token_encrypted, env.TOKEN_ENCRYPTION_KEY);
 
             // 2. Fetch events from GitHub
-            const events = await fetchEvents(user.github_username, accessToken, !!user.allow_private_repos);
+            const events = await fetchEvents(
+                user.github_username,
+                accessToken,
+                !!user.allow_private_repos,
+                (eventId) => db.isEventProcessed(eventId, user.user_id)
+            );
 
             // 3. Process events and calculate deltas
             let hungerBonus = 0;
@@ -277,24 +283,52 @@ export async function syncAndDecay(env: { DB: D1Database; TOKEN_ENCRYPTION_KEY: 
     }
 }
 
-async function fetchEvents(username: string, token: string, allowPrivate: boolean): Promise<any[]> {
-    const endpoint = allowPrivate
+const EVENTS_PER_PAGE = 100;
+// GitHub's events API exposes at most 300 events, i.e. 3 pages of 100.
+const EVENTS_MAX_PAGES = 3;
+
+/**
+ * Fetches a user's recent events, newest first, following pagination.
+ * Stops early once a page's oldest event was already processed, since
+ * everything after it has been seen in a previous sync.
+ */
+async function fetchEvents(
+    username: string,
+    token: string,
+    allowPrivate: boolean,
+    isProcessed: (eventId: string) => Promise<boolean>
+): Promise<any[]> {
+    const base = allowPrivate
         ? `https://api.github.com/users/${username}/events`
         : `https://api.github.com/users/${username}/events/public`;
-    const response = await fetch(endpoint, {
-        headers: {
-            'Authorization': `token ${token}`,
-            'User-Agent': 'Petgotchi-Sync',
-            'Accept': 'application/json',
-        }
-    });
+    const events: any[] = [];
 
-    if (response.status === 401 || response.status === 403) {
-        throw new Error(`GitHub AUTH_ERROR: ${response.status}`);
+    for (let page = 1; page <= EVENTS_MAX_PAGES; page++) {
+        const response = await fetch(`${base}?per_page=${EVENTS_PER_PAGE}&page=${page}`, {
+            headers: {
+                'Authorization': `token ${token}`,
+                'User-Agent': 'Petgotchi-Sync',
+                'Accept': 'application/json',
+            }
+        });
+
+        if (response.status === 401 || response.status === 403) {
+            throw new Error(`GitHub AUTH_ERROR: ${response.status}`);
+        }
+        if (!response.ok) break;
+
+        if (page === 1 && allowPrivate && !hasRepoScope(response.headers.get('x-oauth-scopes'))) {
+            console.warn(`Token for ${username} lacks the "repo" scope; private events will be missing. Re-login with private access.`);
+        }
+
+        const batch = await response.json() as any[];
+        events.push(...batch);
+
+        if (batch.length < EVENTS_PER_PAGE) break;
+        if (await isProcessed(String(batch[batch.length - 1].id))) break;
     }
 
-    if (!response.ok) return [];
-    return await response.json() as any[];
+    return events;
 }
 
 function getDifficultyHourlyDecay(difficulty: Difficulty): number {

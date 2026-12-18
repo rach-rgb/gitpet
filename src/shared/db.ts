@@ -76,7 +76,7 @@ export class Database {
                 github_username = excluded.github_username,
                 token_encrypted = excluded.token_encrypted,
                 last_active = excluded.last_active,
-                allow_private_repos = CASE WHEN excluded.allow_private_repos = 1 THEN 1 ELSE users.allow_private_repos END
+                allow_private_repos = excluded.allow_private_repos
         `).bind(userId, user.githubId, user.githubUsername, user.tokenEncrypted, now, now, allowPrivate)
             .run();
 

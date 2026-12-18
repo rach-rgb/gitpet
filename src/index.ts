@@ -4,7 +4,7 @@ import { syncAndDecay } from './pet/sync';
 import { Bindings } from './types';
 import { GithubAuth } from './auth/github';
 import { encryptToken, signSession } from './shared/utils';
-import { setCookie, getCookie, deleteCookie } from 'hono/cookie';
+import { setCookie, deleteCookie } from 'hono/cookie';
 
 // Routers
 import { authRouter } from './routes/auth';
@@ -41,7 +41,9 @@ app.get('/auth/callback', async (c) => {
         const accessToken = await auth.exchangeCodeForToken(code);
         const githubUser = await auth.fetchUserData(accessToken);
 
-        const allowPrivate = getCookie(c, 'oauth_private') === 'true';
+        // Trust the scopes GitHub actually granted, not just what was requested:
+        // re-authorizing can keep or drop `repo` independently of the cookie.
+        const allowPrivate = githubUser.hasRepoScope;
         deleteCookie(c, 'oauth_private', { path: '/' });
 
         const encryptedToken = await encryptToken(accessToken, c.env.TOKEN_ENCRYPTION_KEY);
