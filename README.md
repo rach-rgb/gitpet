@@ -50,7 +50,7 @@ GitChi는 단순한 위젯이 아닙니다. 당신의 코딩 생활을 그대로
 대시보드에서 마크다운 스니펫을 복사하여 **GitHub 프로필 README**에 붙여넣으세요.
 
 ```markdown
-![My GitChi](https://gitchi.dev/api/pet/card?username=YOUR_GITHUB_USERNAME)
+![My GitChi](https://gitchi.dev/api/card/YOUR_GITHUB_USERNAME)
 ```
 
 ---
@@ -101,7 +101,7 @@ Make a commit to any public repository. Your egg will hatch within minutes!
 Copy the markdown snippet from your dashboard and paste it into your **GitHub Profile README**.
 
 ```markdown
-![My GitChi](https://gitchi.dev/api/pet/card?username=YOUR_GITHUB_USERNAME)
+![My GitChi](https://gitchi.dev/api/card/YOUR_GITHUB_USERNAME)
 ```
 
 ---

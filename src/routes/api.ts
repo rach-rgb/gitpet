@@ -12,6 +12,8 @@ import {
     sanitizePetName,
     setLocaleCookie,
 } from '../shared/security';
+import { describeError } from '../shared/errors';
+import { createLogger } from '../shared/logger';
 
 export const apiRouter = new Hono<{ Bindings: Bindings }>({ strict: false });
 
@@ -134,7 +136,7 @@ apiRouter.post('/pet/retire', async (c) => {
         await retirePet(db, petId);
         return c.redirect('/onboarding?notice=pet_retired');
     } catch (error) {
-        console.error('Retire failed:', error);
+        createLogger(crypto.randomUUID()).error('retire failed', { userId: user.userId, ...describeError(error) });
         return c.redirect('/dashboard?notice=err_generic');
     }
 });

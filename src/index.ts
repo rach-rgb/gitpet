@@ -12,9 +12,12 @@ import { apiRouter } from './routes/api';
 import { viewsRouter } from './routes/views';
 import { debugApp } from './auth/debug';
 import { securityHeaders } from './shared/security';
+import { describeError, errorHandler } from './shared/errors';
+import { createLogger } from './shared/logger';
 
 const app = new Hono<{ Bindings: Bindings }>({ strict: false });
 
+app.onError(errorHandler);
 app.use('*', securityHeaders);
 
 // Security middleware for debug routes
@@ -67,7 +70,7 @@ app.get('/auth/callback', async (c) => {
         const pet = await db.fetchPet(user.userId);
         return c.redirect(pet ? `/dashboard${allowPrivate ? '?notice=private_on' : ''}` : '/onboarding');
     } catch (error) {
-        console.error('OAuth Error:', error);
+        createLogger(crypto.randomUUID()).error('oauth exchange failed', describeError(error));
         return c.json({ error: 'OAuth exchange failed' }, 502);
     }
 });
@@ -79,14 +82,26 @@ app.route('/api', apiRouter);
 app.route('/', viewsRouter);
 
 
+/** Runs the cron tasks independently and logs each failure. */
+export async function runScheduled(env: Bindings): Promise<void> {
+    const logger = createLogger(crypto.randomUUID());
+    const db = new Database(env.DB);
+    const tasks: Array<[string, Promise<unknown>]> = [
+        ['sync', syncAndDecay(env, { logger })],
+        ['oauth state cleanup', db.cleanupOAuthStates()],
+        ['session cleanup', db.cleanupExpiredSessions()],
+    ];
+    const results = await Promise.allSettled(tasks.map(([, task]) => task));
+    results.forEach((result, i) => {
+        if (result.status === 'rejected') {
+            logger.error(`${tasks[i][0]} failed`, describeError(result.reason));
+        }
+    });
+}
+
 export default {
     fetch: (request: Request, env: Bindings, ctx: ExecutionContext) => app.fetch(request, env, ctx),
     async scheduled(event: any, env: Bindings, ctx: any) {
-        const db = new Database(env.DB);
-        ctx.waitUntil(Promise.all([
-            syncAndDecay(env),
-            db.cleanupOAuthStates(),
-            db.cleanupExpiredSessions()
-        ]));
+        ctx.waitUntil(runScheduled(env));
     },
 };

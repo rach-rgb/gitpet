@@ -63,51 +63,9 @@ export async function checkEvolution(db: Database, pet: Pet): Promise<void> {
     const xpCondition = pet.xp >= threshold.xp;
 
     if (timeCondition && xpCondition) {
-        const updates: Partial<Pet> = {
-            stage: nextStage,
-            updatedAt: now
-        };
-
-        // Special case: Transitioning to Stage 2 (Trait Lock)
-        if (nextStage === 2 && !pet.trait) {
-            updates.trait = await determineTrait(db, pet.userId);
-            updates.traitLockedAt = now;
-
-            // Lock the trait tally
-            await db.upsertTraitTally(pet.userId, { isLocked: true });
-        }
-
-        // Special case: Hatching
-        if (nextStage === 1) {
-            updates.hatchedAt = now;
-        }
-
-        await db.updatePetStats(pet.petId, updates);
-
-        // Notify user about evolution
-        await db.createNotification(pet.userId, 'evolution', {
-            petName: pet.name,
-            oldStage: pet.stage,
-            newStage: nextStage,
-            trait: updates.trait
-        });
-
-        // Log evolution in activity
-        await db.logActivity({
-            userId: pet.userId,
-            petId: pet.petId,
-            eventType: 'evolution',
-            githubEventId: null,
-            repoName: null,
-            conditionDelta: 0,
-            xpDelta: 0,
-            multiplier: 1.0,
-            scoredAt: now,
-            logId: crypto.randomUUID(),
-            commitCount: null,
-            linesChanged: null,
-            notes: `Evolved to Stage ${nextStage}`
-        });
+        // Stage 2 locks the trait.
+        const trait = nextStage === 2 && !pet.trait ? await determineTrait(db, pet.userId) : null;
+        await db.applyEvolution({ pet, nextStage, trait, now });
     }
 }
 

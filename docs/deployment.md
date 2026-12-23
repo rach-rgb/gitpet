@@ -58,14 +58,14 @@ If you prefer the **GitHub Actions** method (already detailed in [Section 7](#7-
 ## 4. Cloudflare Infrastructure Setup
 
 ### Create D1 Database
-Create your production database and apply the schema:
+Create your production database and apply the migrations:
 
 ```bash
 # 1. Create the database
-npx wrangler d1 create gitpet-db
+npx wrangler d1 create petgotchi-db
 
-# 2. Apply the schema to the remote database
-npx wrangler d1 execute gitpet-db --remote --file=migrations/schema.sql
+# 2. Apply migrations/ to the remote database
+npm run db:migrate:remote
 ```
 
 > [!IMPORTANT]
@@ -73,9 +73,45 @@ npx wrangler d1 execute gitpet-db --remote --file=migrations/schema.sql
 > ```toml
 > [[d1_databases]]
 > binding = "DB"
-> database_name = "gitpet-db"
+> database_name = "petgotchi-db"
 > database_id = "PASTE-YOUR-ID-HERE"
 > ```
+
+### Upgrading an existing database
+Migrate **before** deploying: the new code needs the new columns. If pushing to `main`
+deploys automatically, do steps 1-3 before merging.
+
+1. Back up the database. Keep the file outside the repository: it holds user data and encrypted tokens.
+   ```bash
+   npx wrangler d1 export petgotchi-db --remote --output=../petgotchi-backup.sql
+   ```
+2. Compare the existing columns with `migrations/0001_init.sql`. The initial migration only creates
+   missing tables; it does not add missing columns.
+   ```bash
+   npx wrangler d1 execute petgotchi-db --remote --command="SELECT m.name AS t, p.name AS c FROM sqlite_master m, pragma_table_info(m.name) p WHERE m.type = 'table'"
+   ```
+   Add any missing column first. For example, if `users.allow_private_repos` is absent:
+   ```bash
+   npx wrangler d1 execute petgotchi-db --remote --command="ALTER TABLE users ADD COLUMN allow_private_repos INTEGER NOT NULL DEFAULT 0"
+   ```
+3. Apply the migrations.
+   ```bash
+   npm run db:migrate:remote
+   ```
+4. Deploy (Section 6), then check the next cron run (below).
+
+The first sync after the upgrade applies no condition decay to existing pets.
+
+To roll back, redeploy the previous version; the added columns can stay. Restore the backup only if data is wrong.
+
+### Checking the sync
+Each cron run writes one JSON line with `"msg":"sync finished"`, `succeeded`, `failed`,
+`totalTargets` and `durationMs` (Workers Logs, or `npx wrangler tail`). Failures carry an
+`errorCode` and the internal user ID.
+
+A run handles 8 pets, the least recently attempted first. On the Workers Free plan a cron run has
+a 10 ms CPU limit, which has **not been verified** for this Worker: check the CPU time metric of the
+Worker in the Cloudflare dashboard and look for "exceeded CPU" errors after deploying.
 
 ---
 
@@ -90,7 +126,12 @@ npx wrangler secret put SESSION_SIGNING_KEY   # Random 32+ char string
 ```
 
 > [!TIP]
-> For local development, use a `.dev.vars` file (matching the keys above) and run with `npm run dev`.
+> For local development, use a `.dev.vars` file (matching the keys above), run `npm run db:migrate`,
+> then `npm run dev`.
+>
+> `npm test` runs the type checks and tests. If your system blocks the `workerd` binary
+> (e.g. Windows Smart App Control), use Docker: `docker compose -f compose.test.yaml run --rm test`.
+> Run `npm audit` after changing dependencies.
 
 ---
 
@@ -156,7 +197,7 @@ jobs:
 | **D1 Binding Error** | Ensure `database_id` in `wrangler.toml` matches your actual D1 ID. |
 | **OAuth Error 502** | Check if `GITHUB_CLIENT_ID` and `SECRET` are correctly set via `wrangler secret`. |
 | **Cron not running** | Crons only execute on the deployed Worker, not in `wrangler dev` (unless using `--remote`). |
-| **Migration Failure** | Ensure you used `--remote` when executing the migration via Wrangler. |
+| **Migration Failure** | Use `npm run db:migrate:remote` and check the columns (Section 4). |
 
 ---
 
