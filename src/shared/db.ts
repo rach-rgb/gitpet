@@ -90,17 +90,19 @@ export class Database {
                 github_username = excluded.github_username,
                 token_encrypted = excluded.token_encrypted,
                 last_active = excluded.last_active,
-                allow_private_repos = CASE WHEN excluded.allow_private_repos = 1 THEN 1 ELSE users.allow_private_repos END
+                allow_private_repos = excluded.allow_private_repos
         `).bind(userId, user.githubId, user.githubUsername, user.tokenEncrypted, now, now, allowPrivate)
             .run();
 
         return (await this.fetchUserByGithubId(user.githubId))!;
     }
 
-    async updateUserSettings(userId: string, allowPrivateRepos: boolean): Promise<void> {
-        await this.db.prepare('UPDATE users SET allow_private_repos = ? WHERE user_id = ?')
-            .bind(allowPrivateRepos ? 1 : 0, userId)
-            .run();
+    /** Forgets the GitHub grant: no token, no private tracking, no sessions. */
+    async clearGrant(userId: string): Promise<void> {
+        await this.db.batch([
+            this.db.prepare("UPDATE users SET token_encrypted = '', allow_private_repos = 0 WHERE user_id = ?").bind(userId),
+            this.db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+        ]);
     }
 
 
@@ -170,11 +172,13 @@ export class Database {
         await this.db.prepare('INSERT INTO oauth_states (state, created_at) VALUES (?, ?)').bind(state, now).run();
     }
 
+    /** Single use within 10 minutes: the delete is the check. */
     async consumeOAuthState(state: string): Promise<boolean> {
-        const result = await this.db.prepare('SELECT * FROM oauth_states WHERE state = ?').bind(state).first();
-        if (!result) return false;
-        await this.db.prepare('DELETE FROM oauth_states WHERE state = ?').bind(state).run();
-        return true;
+        const tenMinutesAgo = Math.floor(Date.now() / 1000) - 600;
+        const result = await this.db.prepare('DELETE FROM oauth_states WHERE state = ? AND created_at >= ?')
+            .bind(state, tenMinutesAgo)
+            .run();
+        return result.meta.changes === 1;
     }
 
     async fetchTraitTally(userId: string): Promise<TraitTally | null> {

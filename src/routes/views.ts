@@ -46,6 +46,8 @@ interface ConfirmDialogOptions {
     confirmLabel: string;
     buttonClass: string;
     cancelLabel: string;
+    /** Prefix for data-testid on the dialog buttons. */
+    testId?: string;
 }
 
 function renderConfirmDialog(o: ConfirmDialogOptions): string {
@@ -59,8 +61,8 @@ function renderConfirmDialog(o: ConfirmDialogOptions): string {
                     <input id="${o.id}-input" name="${o.confirmName}" autocomplete="off" autocapitalize="off" spellcheck="false" data-expect="${escapeHtml(o.typeToConfirm)}" required />
                 ` : `<input type="hidden" name="${o.confirmName}" value="${escapeHtml(o.confirmValue ?? '')}" />`}
                 <div class="modal-actions">
-                    <button type="button" class="btn btn-ghost" data-close>${o.cancelLabel}</button>
-                    <button type="submit" class="btn ${o.buttonClass}">${o.confirmLabel}</button>
+                    <button type="button" class="btn btn-ghost" data-close ${o.testId ? `data-testid="${o.testId}-cancel-button"` : ''}>${o.cancelLabel}</button>
+                    <button type="submit" class="btn ${o.buttonClass}" ${o.testId ? `data-testid="${o.testId}-confirm-button"` : ''}>${o.confirmLabel}</button>
                 </div>
             </form>
         </dialog>`;
@@ -85,7 +87,7 @@ viewsRouter.get('/', async (c) => {
             <p class="lead">${t('home_subtitle')}</p>
             ${user
                 ? `<a href="/dashboard" class="btn">${t('nav_dashboard')}</a>`
-                : `<a href="/auth/login" class="btn">${t('nav_login')}</a>`}
+                : `<a href="/auth/login" class="btn" data-testid="home-login-button">${t('nav_login')}</a>`}
         </section>
         <div class="grid-2" style="margin-top: 3rem;">
             <div class="card card--soft">
@@ -388,18 +390,20 @@ viewsRouter.get('/dashboard', async (c) => {
                 <div class="panel row-between">
                     <div>
                         <h3 style="margin-bottom: 0.25rem;">${t('dash_private_repo')}</h3>
-                        <p class="muted text-sm" style="margin-bottom: 0.75rem;">${t('dash_private_desc')}</p>
+                        <p class="muted text-sm" style="margin-bottom: 0.75rem;" data-testid="settings-private-description">${t('dash_private_desc')}</p>
                         <span class="badge ${user.allowPrivateRepos ? 'badge--on' : 'badge--off'}">
                             <span class="badge-dot"></span>
                             ${user.allowPrivateRepos ? t('dash_private_status_on') : t('dash_private_status_off')}
                         </span>
                     </div>
-                    <form action="/api/user/settings" method="POST">
-                        <input type="hidden" name="allowPrivateRepos" value="${user.allowPrivateRepos ? 'false' : 'true'}" />
-                        <button type="submit" class="btn ${user.allowPrivateRepos ? 'btn-ghost' : ''}">
-                            ${user.allowPrivateRepos ? t('dash_btn_private_off') : t('dash_btn_private_on')}
-                        </button>
-                    </form>
+                    ${user.allowPrivateRepos ? `
+                        <form action="/api/user/settings" method="POST">
+                            <input type="hidden" name="allowPrivateRepos" value="false" />
+                            <button type="submit" class="btn btn-ghost" data-testid="settings-private-disable-button">${t('dash_btn_private_off')}</button>
+                        </form>
+                    ` : `
+                        <button type="button" class="btn" data-open-dialog="dlg-private" data-testid="settings-private-enable-button">${t('dash_btn_private_on')}</button>
+                    `}
                 </div>
             </section>
 
@@ -413,6 +417,18 @@ viewsRouter.get('/dashboard', async (c) => {
             </section>
         </div>
 
+        ${renderConfirmDialog({
+            id: 'dlg-private',
+            title: t('modal_private_title'),
+            body: `<p>${escapeHtml(t('modal_private_body'))}</p>`,
+            action: '/api/user/settings',
+            confirmName: 'allowPrivateRepos',
+            confirmValue: 'true',
+            confirmLabel: t('modal_private_confirm'),
+            buttonClass: '',
+            cancelLabel: t('modal_cancel'),
+            testId: 'private-dialog',
+        })}
         ${renderConfirmDialog({
             id: 'dlg-reset',
             title: t('modal_reset_title'),

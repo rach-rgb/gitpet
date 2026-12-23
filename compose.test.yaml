@@ -2,7 +2,7 @@
 # (e.g. Windows Smart App Control): docker compose -f compose.test.yaml run --rm test
 services:
   test:
-    image: node:24-bookworm-slim
+    image: node:24-bookworm
     working_dir: /app
     volumes:
       - .:/app

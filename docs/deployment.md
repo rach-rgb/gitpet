@@ -104,6 +104,24 @@ The first sync after the upgrade applies no condition decay to existing pets.
 
 To roll back, redeploy the previous version; the added columns can stay. Restore the backup only if data is wrong.
 
+### Rate limiting
+`wrangler.toml` defines two Rate Limiting bindings (login: 5/min per IP, card: 60/min per username).
+Counts are approximate and kept per Cloudflare location. Before deploying:
+
+1. Check that `namespace_id` `1001` and `1002` are not used by another Worker in your account.
+2. Deploy. Support on the Workers Free plan has **not been verified**: if the deploy fails because
+   of `[[ratelimits]]`, remove both blocks and deploy again. The Worker then counts in memory per
+   instance, which is not a shared limit.
+3. Request `/auth/login` six or more times within a minute and expect `429`.
+4. A `rate limit binding missing` warning in the logs means the memory fallback is in use.
+
+### Authentication records
+Search Workers Logs for `"msg":"audit"`. `action` is one of `login_success`, `login_failed`,
+`access_denied`, `rate_limited`, `grant_revoked`, `grant_revoke_failed`, `account_deleted`.
+
+Logins in progress during a deploy fail with `403` and work on retry; existing sessions stay.
+A user's private-tracking status is updated at their next login.
+
 ### Checking the sync
 Each cron run writes one JSON line with `"msg":"sync finished"`, `succeeded`, `failed`,
 `totalTargets` and `durationMs` (Workers Logs, or `npx wrangler tail`). Failures carry an

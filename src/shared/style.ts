@@ -503,7 +503,7 @@ export type NavKey = 'home' | 'dashboard' | 'guide' | 'onboarding';
 /** Whitelisted ?notice= keys that can be shown as a toast after a redirect. */
 const NOTICES: Record<string, { key: TKey; kind: 'success' | 'error' }> = {
   private_on: { key: 'notice_private_on', kind: 'success' },
-  private_off: { key: 'notice_private_off', kind: 'success' },
+  private_off_relogin: { key: 'notice_private_off_relogin', kind: 'success' },
   pet_created: { key: 'notice_pet_created', kind: 'success' },
   pet_reset: { key: 'notice_pet_reset', kind: 'success' },
   pet_retired: { key: 'notice_pet_retired', kind: 'success' },
@@ -512,6 +512,7 @@ const NOTICES: Record<string, { key: TKey; kind: 'success' | 'error' }> = {
   err_confirm: { key: 'notice_err_confirm', kind: 'error' },
   err_name: { key: 'notice_err_name', kind: 'error' },
   err_generic: { key: 'notice_err_generic', kind: 'error' },
+  err_revoke: { key: 'notice_err_revoke', kind: 'error' },
 };
 
 function renderToast(notice: string | undefined, t: ReturnType<typeof getT>): string {
