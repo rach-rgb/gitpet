@@ -11,7 +11,7 @@ This comprehensive guide will walk you through deploying Gitpet to **Cloudflare 
 4. [Cloudflare Infrastructure Setup](#4-cloudflare-infrastructure-setup)
 5. [Environment Secrets](#5-environment-secrets)
 6. [Manual Deployment](#6-manual-deployment)
-7. [CI/CD with GitHub Actions](#7-cicd-with-github-actions)
+7. [Releasing and rolling back](#7-releasing-and-rolling-back)
 8. [Troubleshooting](#8-troubleshooting)
 
 ---
@@ -37,21 +37,15 @@ Gitpet uses GitHub for authentication. You must create an OAuth App in your GitH
 ---
 
 ## 3. GitHub Repository Connection
-To enable automatic deployments when you push code, you should connect your GitHub repository to Cloudflare.
+The repository is connected to **Cloudflare Workers Builds** (Worker `gitchi`): a commit on `main`
+is built and deployed. Settings are under **Workers & Pages > gitchi > Settings > Build**.
 
-### Option A: Cloudflare Pages (Recommended for UI + Workers)
-Since this project uses a Worker but might have a frontend later, Cloudflare Pages is a great choice:
-1. Log in to the [Cloudflare Dashboard](https://dash.cloudflare.com/).
-2. Go to **Workers & Pages > Create > Pages > Connect to Git**.
-3. Select your GitHub account and the `26_GITPET` repository.
-4. **Build settings**:
-   - Framework preset: `None`
-   - Build command: `npm run deploy` (or left blank if using the GitHub Action method in Section 7)
-   - Build output directory: `dist` (if applicable)
-5. Click **Save and Deploy**.
-
-### Option B: GitHub Actions (Standard for Workers)
-If you prefer the **GitHub Actions** method (already detailed in [Section 7](#7-cicd-with-github-actions)), Cloudflare will listen to your repository via the API Token you provide in GitHub Secrets. This is the most flexible way to manage D1 migrations and complex deployments.
+| Setting | Value |
+| --- | --- |
+| Production branch | `main` |
+| Build command | `npm test` (a failing test stops the deployment) |
+| Deploy command | `npx wrangler deploy` |
+| Branch control > Enable Preview Builds | off: preview versions would use the production database |
 
 ---
 
@@ -132,6 +126,10 @@ A run handles 8 pets, the least recently attempted first. On the Workers Free pl
 a 10 ms CPU limit, which has **not been verified** for this Worker: check the CPU time metric of the
 Worker in the Cloudflare dashboard and look for "exceeded CPU" errors after deploying.
 
+### Logs
+Invocation logs are off (`wrangler.toml`): they store request URLs, which contain usernames. The
+application's own JSON logs stay. Do not turn invocation logs on without redacting URLs.
+
 ### Security headers
 Every response carries `Content-Security-Policy` and `Strict-Transport-Security`. After deploying,
 open the dashboard with the browser console open and expect no CSP violations. `includeSubDomains`
@@ -175,46 +173,20 @@ Once finished, your API will be live at your `*.workers.dev` subdomain. The cron
 ---
 
 > [!IMPORTANT]
-> **One-Time Manual Setup Required**
-> While GitHub Actions automates the *code* deployment, you must perform these steps **manually once** via your terminal before the first action run:
-> 1. **Step 4 (D1 Database)**: Create the DB and update `wrangler.toml` with the ID.
-> 2. **Step 5 (Secrets)**: Set the `GITHUB_` and encryption secrets.
->
-> If you don't do these, the GitHub Action will fail because it won't have a database to connect to or the secrets to run the app.
+> **One-time setup:** before the first deployment, create the database (Section 4) and set the
+> secrets (Section 5).
 
 ---
 
-## 7. CI/CD with GitHub Actions
-Automate your deployment every time you push to the `main` branch.
+## 7. Releasing and rolling back
+1. Back up and migrate the database (Section 4) **before** merging.
+2. Merge a pull request into `main` and check the build log in Workers Builds.
+3. Check `/`, a card, login and that `/debug` returns `403`, then the next `sync finished` log line.
 
-1. **Get Cloudflare API Token**:
-   - Go to [My Profile > API Tokens](https://dash.cloudflare.com/profile/api-tokens).
-   - Create a token using the **Edit Cloudflare Workers** template.
-2. **Add GitHub Secrets**:
-   - In your repo: **Settings > Secrets and variables > Actions**.
-   - Add **Repository secret**: `CLOUDFLARE_API_TOKEN` (Repository secret is easier for general use; use Environment secrets only if you have separate environments like Staging/Production).
-3. **Create Workflow**:
-   Create `.github/workflows/deploy.yml`:
-
-```yaml
-name: Deploy
-on:
-  push:
-    branches: [main]
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: npm ci
-      - name: Deploy to Cloudflare
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-```
+To roll back, use **Deployments > Rollback** in the dashboard or `npx wrangler rollback`, then revert
+the merge commit so that the next push does not deploy the same code again. A rollback does not
+revert the database. D1 Time Travel can restore it (`npx wrangler d1 time-travel restore`), for
+7 days on the Free plan; this overwrites later data.
 
 ---
 
