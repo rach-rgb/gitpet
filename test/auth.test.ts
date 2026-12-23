@@ -60,6 +60,7 @@ describe('login (FR-08)', () => {
         expect(await pkceChallenge(requests[0].body.code_verifier)).toBe(login.url.searchParams.get('code_challenge'));
         expect(await row('SELECT allow_private_repos AS p FROM users')).toEqual({ p: 1 });
         expect(await count('sessions')).toBe(1);
+        expect(logs.join('\n')).toContain('private_enabled');
     });
 
     it('turns private tracking off when the new token lacks repo', async () => {

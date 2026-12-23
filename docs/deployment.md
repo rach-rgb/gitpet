@@ -117,7 +117,8 @@ Counts are approximate and kept per Cloudflare location. Before deploying:
 
 ### Authentication records
 Search Workers Logs for `"msg":"audit"`. `action` is one of `login_success`, `login_failed`,
-`access_denied`, `rate_limited`, `grant_revoked`, `grant_revoke_failed`, `account_deleted`.
+`access_denied`, `rate_limited`, `grant_revoked`, `grant_revoke_failed`, `account_deleted`,
+`private_enabled`, `pet_created`, `pet_reset`, `pet_retired`.
 
 Logins in progress during a deploy fail with `403` and work on retry; existing sessions stay.
 A user's private-tracking status is updated at their next login.
@@ -130,6 +131,14 @@ Each cron run writes one JSON line with `"msg":"sync finished"`, `succeeded`, `f
 A run handles 8 pets, the least recently attempted first. On the Workers Free plan a cron run has
 a 10 ms CPU limit, which has **not been verified** for this Worker: check the CPU time metric of the
 Worker in the Cloudflare dashboard and look for "exceeded CPU" errors after deploying.
+
+### Security headers
+Every response carries `Content-Security-Policy` and `Strict-Transport-Security`. After deploying,
+open the dashboard with the browser console open and expect no CSP violations. `includeSubDomains`
+tells browsers to use HTTPS for every subdomain of the host for a year.
+
+Scripts and styles live in `src/shared/assets/` and are served from `/assets/`. Inline `<script>`,
+`style=` and `on*=` attributes are blocked by the policy, and so are fonts or scripts from other origins.
 
 ---
 
@@ -149,7 +158,8 @@ npx wrangler secret put SESSION_SIGNING_KEY   # Random 32+ char string
 >
 > `npm test` runs the type checks and tests. If your system blocks the `workerd` binary
 > (e.g. Windows Smart App Control), use Docker: `docker compose -f compose.test.yaml run --rm test`.
-> Run `npm audit` after changing dependencies.
+> Run `npm audit` after changing dependencies, and `npm sbom --sbom-format cyclonedx > sbom.json`
+> to list every component of a release.
 
 ---
 

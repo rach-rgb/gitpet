@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { Database } from './shared/db';
 import { syncAndDecay } from './pet/sync';
 import { Bindings } from './types';
@@ -7,6 +8,7 @@ import { Bindings } from './types';
 import { authRouter } from './routes/auth';
 import { apiRouter } from './routes/api';
 import { viewsRouter } from './routes/views';
+import { assetsRouter } from './routes/assets';
 import { debugApp } from './auth/debug';
 import { securityHeaders } from './shared/security';
 import { sessionGuard } from './middleware/auth';
@@ -17,6 +19,7 @@ const app = new Hono<{ Bindings: Bindings }>({ strict: false });
 
 app.onError(errorHandler);
 app.use('*', securityHeaders);
+app.use('*', bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.text('Payload Too Large', 413) }));
 
 // Security middleware for debug routes
 app.use('/debug/*', async (c, next) => {
@@ -29,6 +32,7 @@ app.use('/debug/*', async (c, next) => {
 app.use('*', sessionGuard);
 
 // Mount routers
+app.route('/assets', assetsRouter);
 app.route('/debug', debugApp);
 app.route('/auth', authRouter);
 app.route('/api', apiRouter);

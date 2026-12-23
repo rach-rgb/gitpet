@@ -29,9 +29,6 @@ const getLocale = (c: any): Locale => {
     return getSafeLocale('en');
 };
 
-/** JSON literal safe to embed inside a <script> block. */
-const jsScript = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-
 interface ConfirmDialogOptions {
     id: string;
     title: string;
@@ -58,7 +55,7 @@ function renderConfirmDialog(o: ConfirmDialogOptions): string {
                 <div class="modal-content">${o.body}</div>
                 ${o.typeToConfirm ? `
                     <label class="form-label text-sm" for="${o.id}-input">${o.typeToConfirmLabel}</label>
-                    <input id="${o.id}-input" name="${o.confirmName}" autocomplete="off" autocapitalize="off" spellcheck="false" data-expect="${escapeHtml(o.typeToConfirm)}" required />
+                    <input id="${o.id}-input" name="${o.confirmName}" autocomplete="off" autocapitalize="off" spellcheck="false" data-expect="${escapeHtml(o.typeToConfirm)}" ${o.testId ? `data-testid="${o.testId}-input"` : ''} required />
                 ` : `<input type="hidden" name="${o.confirmName}" value="${escapeHtml(o.confirmValue ?? '')}" />`}
                 <div class="modal-actions">
                     <button type="button" class="btn btn-ghost" data-close ${o.testId ? `data-testid="${o.testId}-cancel-button"` : ''}>${o.cancelLabel}</button>
@@ -67,6 +64,10 @@ function renderConfirmDialog(o: ConfirmDialogOptions): string {
             </form>
         </dialog>`;
 }
+
+/** `minimum` keeps a sliver visible when the value is zero. */
+const meterBar = (width: string, minimum = false) =>
+    `<svg class="meter-bar" aria-hidden="true" focusable="false">${minimum ? '<rect class="meter-min" width="6" height="100%" rx="3"/>' : ''}<rect class="meter-fill" width="${width}" height="100%" rx="5"/></svg>`;
 
 const stageKeys = ['stage0_name', 'stage1_name', 'stage2_name', 'stage3_name', 'stage4_name'] as const;
 const stageName = (t: T, stage: number) => t(stageKeys[Math.max(0, Math.min(4, stage))]);
@@ -83,13 +84,13 @@ viewsRouter.get('/', async (c) => {
 
     return c.html(renderLayout(t('home_title'), `
         <section class="card card--plain card--hero">
-            <h1 style="font-size: clamp(2rem, 6vw, 3rem); margin-bottom: 1.5rem;">${t('home_title')}</h1>
+            <h1 class="hero-title">${t('home_title')}</h1>
             <p class="lead">${t('home_subtitle')}</p>
             ${user
-                ? `<a href="/dashboard" class="btn">${t('nav_dashboard')}</a>`
+                ? `<a href="/dashboard" class="btn" data-testid="home-dashboard-link">${t('nav_dashboard')}</a>`
                 : `<a href="/auth/login" class="btn" data-testid="home-login-button">${t('nav_login')}</a>`}
         </section>
-        <div class="grid-2" style="margin-top: 3rem;">
+        <div class="grid-2 home-features">
             <div class="card card--soft">
                 <h3>${t('home_card1_title')}</h3>
                 <p class="muted">${t('home_card1_desc')}</p>
@@ -176,7 +177,7 @@ viewsRouter.get('/dashboard', async (c) => {
             <li class="activity-item">
                 <div class="activity-main">
                     <span class="activity-icon" aria-hidden="true">${getEventIcon(a.event_type)}</span>
-                    <div style="min-width: 0;">
+                    <div class="min-w-0">
                         <div class="activity-title">${escapeHtml(getEventName(a.event_type))}</div>
                         <div class="activity-sub">${escapeHtml(detail)}</div>
                     </div>
@@ -210,7 +211,7 @@ viewsRouter.get('/dashboard', async (c) => {
         return `
             <div class="stat">
                 <div class="stat-head"><span>${label}</span><strong>${v}</strong></div>
-                <div class="meter meter--${level} ${cls}" role="progressbar" aria-label="${escapeHtml(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}"><span style="width: ${v}%"></span></div>
+                <div class="meter meter--${level} ${cls}" role="progressbar" aria-label="${escapeHtml(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}">${meterBar(`${v}%`)}</div>
             </div>`;
     };
 
@@ -228,7 +229,7 @@ viewsRouter.get('/dashboard', async (c) => {
         evolutionHtml = `
             <div class="stat">
                 <div class="stat-head"><span>${t('status_next_evo', { stage: stageName(t, pet.stage + 1) })}</span><strong>${t('status_xp_progress', { xp, target: threshold.xp })}</strong></div>
-                <div class="meter meter--xp" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(ratio * 100)}"><span style="width: ${(ratio * 100).toFixed(1)}%"></span></div>
+                <div class="meter meter--xp" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(ratio * 100)}">${meterBar(`${(ratio * 100).toFixed(1)}%`, true)}</div>
             </div>
             ${ready
                 ? `<p class="evo-note evo-note--ready">✨ ${t('status_ready')}</p>`
@@ -270,14 +271,14 @@ viewsRouter.get('/dashboard', async (c) => {
     ];
     const styleTotal = styleScores.reduce((sum, x) => sum + x.score, 0);
     const traitStyleHtml = pet.trait || styleTotal <= 0 ? '' : `
-        <p class="text-xs muted" style="margin: 0.25rem 0 0;">${styleScores
+        <p class="text-xs muted trait-styles">${styleScores
             .map((x) => `${x.icon} ${escapeHtml(x.label)} ${Math.round((x.score / styleTotal) * 100)}%`)
             .join(' · ')}</p>`;
 
     const statusPanel = `
         <div class="status-panel">
-            <div class="row-between" style="margin-bottom: 1rem;">
-                <h2 style="margin: 0;">${t('status_title')}</h2>
+            <div class="row-between mb-100">
+                <h2 class="m-0">${t('status_title')}</h2>
                 <span class="badge badge--${pet.difficulty}">${escapeHtml(difficultyLabel.split(' ')[0])}</span>
             </div>
             <dl class="status-meta">
@@ -287,7 +288,7 @@ viewsRouter.get('/dashboard', async (c) => {
             </dl>
             ${pet.isDormant ? `<p class="alert alert--info">💤 ${t('status_dormant')}</p>` : penalty ? `<p class="alert alert--warn">⚠️ ${t('status_penalty')}</p>` : ''}
             ${statBar(t('stat_condition'), pet.condition, '')}
-            <hr class="divider" style="margin: 1.25rem 0;" />
+            <hr class="divider divider-tight" />
             <ol class="stage-track" aria-label="${escapeHtml(t('guide_life_title'))}">${stageTrack}</ol>
             ${evolutionHtml}
         </div>`;
@@ -297,10 +298,10 @@ viewsRouter.get('/dashboard', async (c) => {
             ${pet.stage === 4 ? `
             <section class="banner banner--celebrate">
                 <div>
-                    <h2 style="margin-bottom: 0.25rem;">${t('retire_banner_title', { name: escapeHtml(pet.name) })}</h2>
+                    <h2 class="mb-025">${t('retire_banner_title', { name: escapeHtml(pet.name) })}</h2>
                     <p class="text-sm">${t('retire_banner_desc')}</p>
                 </div>
-                <button type="button" class="btn" data-open-dialog="dlg-retire">${t('dash_btn_retire')}</button>
+                <button type="button" class="btn" data-open-dialog="dlg-retire" data-testid="retire-open-button">${t('dash_btn_retire')}</button>
             </section>` : ''}
             <section class="card card--lg">
                 <div class="dash-top">
@@ -313,8 +314,8 @@ viewsRouter.get('/dashboard', async (c) => {
 
                 <details id="tips" class="tips-card" open>
                     <summary class="row-between">
-                        <h2 class="row" style="margin: 0; font-size: 1.05rem;"><span class="summary-arrow" aria-hidden="true">▼</span> 💡 ${t('tips_title')}</h2>
-                        <a href="/guide" class="text-sm" style="font-weight: 600;">${t('nav_guide')} →</a>
+                        <h2 class="row tips-title"><span class="summary-arrow" aria-hidden="true">▼</span> 💡 ${t('tips_title')}</h2>
+                        <a href="/guide" class="text-sm fw-600" data-testid="tips-guide-link">${t('nav_guide')} →</a>
                     </summary>
                     <ul class="tips-list">
                         ${suggestions.map((s) => `<li><span aria-hidden="true">${s.icon}</span><span>${escapeHtml(s.text)}</span></li>`).join('')}
@@ -322,11 +323,11 @@ viewsRouter.get('/dashboard', async (c) => {
                 </details>
 
                 <details open>
-                    <summary class="row-between" style="margin-bottom: 1.5rem;">
-                        <h2 class="row" style="margin: 0;"><span class="summary-arrow" aria-hidden="true">▼</span> ${t('dash_activity')}</h2>
+                    <summary class="row-between mb-150">
+                        <h2 class="row m-0"><span class="summary-arrow" aria-hidden="true">▼</span> ${t('dash_activity')}</h2>
                     </summary>
                     ${activities.length > 0
-                        ? `<ul class="activity-list" style="list-style: none;">${activities.map(renderActivity).join('')}</ul>`
+                        ? `<ul class="activity-list">${activities.map(renderActivity).join('')}</ul>`
                         : `
                         <div class="empty-state">
                             <h3>${pet.stage === 0 ? t('empty_egg_title') : t('empty_title')}</h3>
@@ -337,7 +338,7 @@ viewsRouter.get('/dashboard', async (c) => {
                                 <li><span aria-hidden="true">🎫</span> ${t('empty_step_issue')} <span class="reward-chip">+${REWARDS.issueClosed.xp} XP</span></li>
                             </ol>
                             ${user.allowPrivateRepos ? '' : `<p class="muted text-xs">🔒 ${t('empty_private_hint')}</p>`}
-                            <a href="/guide" class="btn btn-ghost btn-sm" style="margin-top: 1rem;">${t('empty_cta')} →</a>
+                            <a href="/guide" class="btn btn-ghost btn-sm mt-100" data-testid="activity-empty-guide-link">${t('empty_cta')} →</a>
                         </div>`}
                 </details>
 
@@ -345,7 +346,11 @@ viewsRouter.get('/dashboard', async (c) => {
 
                 <h3>${t('dash_share_title')}</h3>
                 <p class="muted text-sm">${t('dash_share_desc')}</p>
-                <div class="share-grid">
+                <div class="share-grid" id="share"
+                    data-card-base="${escapeHtml(`${origin}/api/card/${usernamePath}`)}"
+                    data-dashboard-url="${escapeHtml(`${origin}/dashboard`)}"
+                    data-copied="${escapeHtml(t('dash_copied'))}"
+                    data-copy-failed="${escapeHtml(t('share_copy_failed'))}">
                     <div>
                         <fieldset class="seg" aria-label="${escapeHtml(t('share_format'))}">
                             <legend class="eyebrow">${t('share_format')}</legend>
@@ -365,7 +370,7 @@ viewsRouter.get('/dashboard', async (c) => {
                         </fieldset>
                         <div class="snippet-box">
                             <pre class="code-snippet" id="snippet" tabindex="0"></pre>
-                            <button type="button" class="btn btn-sm snippet-copy" id="copy-btn">📋 ${t('share_copy')}</button>
+                            <button type="button" class="btn btn-sm snippet-copy" id="copy-btn" data-testid="share-copy-button">📋 ${t('share_copy')}</button>
                         </div>
                         <p id="copy-msg" class="text-xs copy-msg" role="status" aria-live="polite"></p>
                     </div>
@@ -389,8 +394,8 @@ viewsRouter.get('/dashboard', async (c) => {
                 <h2>${t('dash_settings_title')}</h2>
                 <div class="panel row-between">
                     <div>
-                        <h3 style="margin-bottom: 0.25rem;">${t('dash_private_repo')}</h3>
-                        <p class="muted text-sm" style="margin-bottom: 0.75rem;" data-testid="settings-private-description">${t('dash_private_desc')}</p>
+                        <h3 class="mb-025">${t('dash_private_repo')}</h3>
+                        <p class="muted text-sm mb-075" data-testid="settings-private-description">${t('dash_private_desc')}</p>
                         <span class="badge ${user.allowPrivateRepos ? 'badge--on' : 'badge--off'}">
                             <span class="badge-dot"></span>
                             ${user.allowPrivateRepos ? t('dash_private_status_on') : t('dash_private_status_off')}
@@ -409,10 +414,10 @@ viewsRouter.get('/dashboard', async (c) => {
 
             <section class="card card--danger">
                 <h2>${t('dash_danger_zone')}</h2>
-                <p class="muted text-sm" style="margin-bottom: 1.5rem;">${t('dash_danger_desc')}</p>
-                <div class="row" style="gap: 1rem;">
-                    <button type="button" class="btn btn-danger-soft" data-open-dialog="dlg-reset">${t('dash_btn_restart')}</button>
-                    <button type="button" class="btn btn-danger" data-open-dialog="dlg-delete">${t('dash_btn_delete')}</button>
+                <p class="muted text-sm mb-150">${t('dash_danger_desc')}</p>
+                <div class="row gap-100">
+                    <button type="button" class="btn btn-danger-soft" data-open-dialog="dlg-reset" data-testid="danger-reset-button">${t('dash_btn_restart')}</button>
+                    <button type="button" class="btn btn-danger" data-open-dialog="dlg-delete" data-testid="danger-delete-button">${t('dash_btn_delete')}</button>
                 </div>
             </section>
         </div>
@@ -439,6 +444,7 @@ viewsRouter.get('/dashboard', async (c) => {
             confirmLabel: t('dash_btn_restart'),
             buttonClass: 'btn-danger',
             cancelLabel: t('modal_cancel'),
+            testId: 'reset-dialog',
         })}
         ${renderConfirmDialog({
             id: 'dlg-delete',
@@ -456,6 +462,7 @@ viewsRouter.get('/dashboard', async (c) => {
             confirmLabel: t('dash_btn_delete'),
             buttonClass: 'btn-danger',
             cancelLabel: t('modal_cancel'),
+            testId: 'delete-dialog',
         })}
         ${pet.stage === 4 ? renderConfirmDialog({
             id: 'dlg-retire',
@@ -467,105 +474,8 @@ viewsRouter.get('/dashboard', async (c) => {
             confirmLabel: t('dash_btn_retire'),
             buttonClass: '',
             cancelLabel: t('modal_cancel'),
+            testId: 'retire-dialog',
         }) : ''}
-
-        <script>
-            (function confirmDialogs() {
-                document.querySelectorAll('[data-open-dialog]').forEach((btn) => {
-                    btn.addEventListener('click', () => {
-                        const dlg = document.getElementById(btn.getAttribute('data-open-dialog'));
-                        if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
-                    });
-                });
-                document.querySelectorAll('dialog.modal').forEach((dlg) => {
-                    dlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => dlg.close()));
-                    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-                    const input = dlg.querySelector('[data-expect]');
-                    const submit = dlg.querySelector('button[type=submit]');
-                    if (input && submit) {
-                        const expect = input.getAttribute('data-expect').toLowerCase();
-                        const check = () => { submit.disabled = input.value.trim().toLowerCase() !== expect; };
-                        input.addEventListener('input', check);
-                        dlg.addEventListener('close', () => { input.value = ''; check(); });
-                        check();
-                    }
-                });
-            })();
-            (function formatLocalTimes() {
-                const fmt = new Intl.DateTimeFormat(document.documentElement.lang, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-                document.querySelectorAll('time.local-time').forEach((el) => {
-                    const d = new Date(el.getAttribute('datetime'));
-                    if (!isNaN(d.getTime())) el.textContent = fmt.format(d);
-                });
-                const shortDate = new Intl.DateTimeFormat(document.documentElement.lang, { month: 'numeric', day: 'numeric' });
-                const fullDate = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'long' });
-                document.querySelectorAll('time.local-date').forEach((el) => {
-                    const d = new Date(el.getAttribute('datetime'));
-                    if (isNaN(d.getTime())) return;
-                    el.textContent = shortDate.format(d);
-                    el.title = fullDate.format(d);
-                });
-            })();
-            (function rememberTipsState() {
-                const tips = document.getElementById('tips');
-                if (!tips) return;
-                try {
-                    if (localStorage.getItem('gitchi.tipsCollapsed') === '1') tips.removeAttribute('open');
-                    tips.addEventListener('toggle', () => {
-                        try { localStorage.setItem('gitchi.tipsCollapsed', tips.open ? '0' : '1'); } catch (e) {}
-                    });
-                } catch (e) {}
-            })();
-            (function shareSnippet() {
-                const cardBase = ${jsScript(`${origin}/api/card/${usernamePath}`)};
-                const dashUrl = ${jsScript(`${origin}/dashboard`)};
-                const pick = (name) => document.querySelector('input[name="' + name + '"]:checked').value;
-                const snippetEl = document.getElementById('snippet');
-                const preview = document.getElementById('share-preview-img');
-                const msg = document.getElementById('copy-msg');
-                function render() {
-                    const params = new URLSearchParams();
-                    if (pick('share-theme') !== 'light') params.set('theme', pick('share-theme'));
-                    if (pick('share-lang') !== 'en') params.set('lang', pick('share-lang'));
-                    const qs = params.toString();
-                    const src = cardBase + (qs ? '?' + qs : '');
-                    snippetEl.textContent = pick('share-format') === 'html'
-                        ? '<a href="' + dashUrl + '"><img src="' + src + '" alt="GitChi" width="420" /></a>'
-                        : '[![GitChi](' + src + ')](' + dashUrl + ')';
-                    preview.src = src + (qs ? '&' : '?') + 'preview=' + Date.now();
-                }
-                document.querySelectorAll('.seg input').forEach((el) => el.addEventListener('change', render));
-                render();
-
-                function flash(text, ok) {
-                    msg.textContent = text;
-                    msg.classList.toggle('is-error', !ok);
-                    clearTimeout(flash.timer);
-                    flash.timer = setTimeout(() => { msg.textContent = ''; }, 2500);
-                }
-                function fallbackCopy(text) {
-                    const ta = document.createElement('textarea');
-                    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-                    document.body.appendChild(ta); ta.select();
-                    let ok = false;
-                    try { ok = document.execCommand('copy'); } catch (e) {}
-                    ta.remove();
-                    return ok;
-                }
-                document.getElementById('copy-btn').addEventListener('click', () => {
-                    const text = snippetEl.textContent;
-                    const done = () => flash(${jsScript(t('dash_copied'))}, true);
-                    const fail = () => {
-                        if (fallbackCopy(text)) return done();
-                        const range = document.createRange(); range.selectNodeContents(snippetEl);
-                        const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
-                        flash(${jsScript(t('share_copy_failed'))}, false);
-                    };
-                    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fail);
-                    else fail();
-                });
-            })();
-        </script>
     `, { username: safeUsername }, locale, 'dashboard', c.req.query('notice')));
 });
 
@@ -580,13 +490,13 @@ viewsRouter.get('/onboarding', async (c) => {
     if (pet) return c.redirect('/dashboard');
 
     return c.html(renderLayout(t('onboard_title'), `
-        <section class="card" style="max-width: 720px; margin: 0 auto;">
+        <section class="card narrow">
             <h1>${t('onboard_title')}</h1>
             <p class="page-intro">${t('onboard_desc')}</p>
             <form action="/api/pet" method="POST">
                 <label class="form-label" for="pet-name">${t('onboard_label_name')}</label>
-                <input id="pet-name" name="name" placeholder="${escapeHtml(t('onboard_name_placeholder'))}" required maxlength="20" aria-describedby="pet-name-hint" autocomplete="off" style="margin-bottom: 0.35rem;"/>
-                <p id="pet-name-hint" class="muted text-xs" style="margin-bottom: 1.5rem;">${t('onboard_name_hint')}</p>
+                <input id="pet-name" name="name" placeholder="${escapeHtml(t('onboard_name_placeholder'))}" required maxlength="20" aria-describedby="pet-name-hint" autocomplete="off" class="mb-035" data-testid="onboarding-name-input"/>
+                <p id="pet-name-hint" class="muted text-xs mb-150">${t('onboard_name_hint')}</p>
 
                 <fieldset class="diff-picker">
                     <legend class="form-label">${t('onboard_label_diff')}</legend>
@@ -609,12 +519,12 @@ viewsRouter.get('/onboarding', async (c) => {
                     }).join('')}
                 </fieldset>
 
-                <div class="panel" style="margin-bottom: 1.5rem;">
+                <div class="panel mb-150">
                     <h3 class="row">🥚 ${t('onboard_hatch_title')}</h3>
                     <p class="muted text-sm">${t('onboard_hatch_desc')}</p>
                 </div>
 
-                <button type="submit" class="btn btn-block">${t('onboard_btn_submit')}</button>
+                <button type="submit" class="btn btn-block" data-testid="onboarding-submit-button">${t('onboard_btn_submit')}</button>
             </form>
         </section>
     `, { username: user.githubUsername }, locale, 'onboarding', c.req.query('notice')));
@@ -655,7 +565,7 @@ viewsRouter.get('/guide', async (c) => {
         <div class="stack">
             <section class="card">
                 <h2>${t('guide_stats_title')}</h2>
-                <div class="grid-2" style="margin-top: 1rem;">
+                <div class="grid-2 mt-100">
                     <div><h3>${t('stat_condition')}</h3><p class="muted">${t('guide_condition_desc', { c: CONDITION_PER_ACTIVITY, t: CONDITION_PENALTY_THRESHOLD })}</p></div>
                     <div><h3>${t('guide_xp')}</h3><p class="muted">${t('guide_xp_desc')}</p></div>
                 </div>
@@ -663,11 +573,11 @@ viewsRouter.get('/guide', async (c) => {
 
             <section class="card">
                 <h2>${t('guide_diff_title')}</h2>
-                <p class="muted" style="margin-bottom: 1.5rem;">${t('guide_diff_desc')}</p>
+                <p class="muted mb-150">${t('guide_diff_desc')}</p>
                 <div class="grid-auto">
                     ${diffTiles.map((d) => `
                     <div class="diff-tile diff-tile--${d.key}">
-                        <div class="diff-tile-title"><span aria-hidden="true" style="font-size: 1.25rem;">${d.icon}</span> ${escapeHtml(d.label.split(' ')[0])}</div>
+                        <div class="diff-tile-title"><span aria-hidden="true" class="icon-lg">${d.icon}</span> ${escapeHtml(d.label.split(' ')[0])}</div>
                         <div class="diff-tile-desc">${d.desc}</div>
                     </div>`).join('')}
                 </div>
@@ -675,7 +585,7 @@ viewsRouter.get('/guide', async (c) => {
 
             <section class="card">
                 <h2>${t('guide_table_title')}</h2>
-                <p class="muted" style="margin-bottom: 1.5rem;">${t('guide_table_desc')}</p>
+                <p class="muted mb-150">${t('guide_table_desc')}</p>
                 <div class="table-wrap">
                     <table class="table">
                         <thead><tr><th>${t('guide_action')}</th><th>${t('guide_bonus')}</th></tr></thead>
@@ -688,12 +598,12 @@ viewsRouter.get('/guide', async (c) => {
                         </tbody>
                     </table>
                 </div>
-                <p class="muted text-xs" style="margin-top: 1rem;">${t('guide_table_note', { t: CONDITION_PENALTY_THRESHOLD })}</p>
+                <p class="muted text-xs mt-100">${t('guide_table_note', { t: CONDITION_PENALTY_THRESHOLD })}</p>
             </section>
 
             <section class="card">
                 <h2>${t('guide_life_title')}</h2>
-                <div style="margin-top: 1rem;">
+                <div class="mt-100">
                     ${[0, 1, 2, 3, 4].map((i) => `
                     <div class="guide-step">
                         <div class="step-number">${i}</div>

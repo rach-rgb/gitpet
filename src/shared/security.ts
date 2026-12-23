@@ -21,14 +21,6 @@ export function getSafeLocale(value: unknown): 'ko' | 'en' {
     return value === 'ko' || value === 'en' ? value : 'ko';
 }
 
-export function sanitizePetName(value: string): string {
-    return value.trim().replace(/\s+/g, ' ').slice(0, 20);
-}
-
-export function getSafeDifficulty(value: unknown): 'easy' | 'normal' | 'hard' {
-    return value === 'easy' || value === 'normal' || value === 'hard' ? value : 'normal';
-}
-
 export function safeRedirectPath(value: string | undefined | null, requestUrl: string, fallback = '/'): string {
     if (!value) return fallback;
 
@@ -79,8 +71,33 @@ export async function requireSameOrigin(c: Context<{ Bindings: Bindings }>, next
     await next();
 }
 
+const HTML_CSP = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+    // Turning private tracking on is a form POST that ends at GitHub after redirects.
+    "form-action 'self' https://github.com",
+].join('; ');
+
+// The card carries its own <style> block and is only embedded as an image.
+const SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'";
+const OTHER_CSP = "default-src 'none'; frame-ancestors 'none'";
+
+function contentSecurityPolicy(contentType: string): string {
+    if (contentType.startsWith('text/html')) return HTML_CSP;
+    if (contentType.startsWith('image/svg+xml')) return SVG_CSP;
+    return OTHER_CSP;
+}
+
 export async function securityHeaders(c: Context, next: Next) {
     await next();
+    c.header('Content-Security-Policy', contentSecurityPolicy(c.res.headers.get('Content-Type') ?? ''));
+    c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     c.header('X-Frame-Options', 'DENY');

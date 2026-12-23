@@ -1,9 +1,8 @@
 /**
  * Strict input validation: each function returns null for anything invalid.
- * Routes adopt the form-input validators in unit-3-web-security.
  */
 import type { Locale } from './i18n';
-import type { Difficulty } from './types';
+import { PetStage, PetTrait, type Difficulty } from './types';
 
 export interface GithubEvent {
     id: string;
@@ -30,9 +29,51 @@ export function parseLocale(value: unknown): Locale | null {
     return value === 'ko' || value === 'en' ? value : null;
 }
 
-/** GitHub login: letters, digits and hyphens, at most 39 characters. */
+/**
+ * GitHub login: letters, digits and hyphens, at most 39 characters.
+ * The underscore is for the local mock user `demo_user`.
+ */
 export function parseUsername(value: unknown): string | null {
-    return typeof value === 'string' && /^[A-Za-z0-9-]{1,39}$/.test(value) ? value : null;
+    return typeof value === 'string' && /^[A-Za-z0-9_-]{1,39}$/.test(value) ? value : null;
+}
+
+export function parsePetId(value: unknown): string | null {
+    return typeof value === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(value) ? value : null;
+}
+
+export function parseFlag(value: unknown): boolean | null {
+    return value === 'true' ? true : value === 'false' ? false : null;
+}
+
+/** A plain decimal number within [min, max]. */
+function parseNumber(value: unknown, min: number, max: number): number | null {
+    if (typeof value !== 'string' || !/^\d{1,10}(\.\d{1,6})?$/.test(value)) return null;
+    const number = Number(value);
+    return number >= min && number <= max ? number : null;
+}
+
+const DEBUG_TRAITS = ['lone_coder', 'collaborator', 'craftsman', 'architect', 'sprinter'];
+const DEBUG_ACTIVITIES = ['PUSH', 'PR_OPEN', 'PR_MERGE', 'REVIEW'];
+
+export interface DebugStats {
+    condition: number;
+    xp: number;
+    stage: PetStage;
+    trait: PetTrait | null;
+}
+
+export function parseDebugStats(body: Record<string, unknown>): DebugStats | null {
+    const condition = parseNumber(body.condition, 0, 100);
+    const xp = parseNumber(body.xp, 0, 1_000_000_000);
+    const stage = parseNumber(body.stage, 0, 4);
+    const trait = body.trait;
+    if (condition === null || xp === null || stage === null || !Number.isInteger(stage)) return null;
+    if (typeof trait !== 'string' || (trait !== '' && !DEBUG_TRAITS.includes(trait))) return null;
+    return { condition, xp: Math.floor(xp), stage: stage as PetStage, trait: trait === '' ? null : trait as PetTrait };
+}
+
+export function parseDebugActivity(value: unknown): string | null {
+    return typeof value === 'string' && DEBUG_ACTIVITIES.includes(value) ? value : null;
 }
 
 /** Validates a GitHub events response. Null when any item is malformed. */

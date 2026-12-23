@@ -4,6 +4,7 @@ import worker, { runScheduled } from '../src/index';
 import { Database } from '../src/shared/db';
 import { signSession } from '../src/shared/utils';
 import { NOW, resetDb, row, seedUser } from './helpers';
+import readme from '../README.md?raw';
 
 beforeEach(resetDb);
 
@@ -45,5 +46,18 @@ describe('cron (NFR-06)', () => {
         expect(JSON.parse(error.mock.calls[0][0])).toMatchObject({ msg: 'sync failed', errorCode: 'DB_ERROR' });
         error.mockRestore();
         log.mockRestore();
+    });
+});
+
+describe('README card URL (FR-05)', () => {
+    it('shows the path that serves the card, in both languages', async () => {
+        const urls = [...readme.matchAll(/https:\/\/gitchi\.dev(\/api\/[^)\s]*)/g)].map((m) => m[1]);
+        const ctx = createExecutionContext();
+        const response = await worker.fetch(new Request(`https://example.com${urls[0]}`), env as any, ctx);
+        await waitOnExecutionContext(ctx);
+
+        expect(urls).toEqual(Array(2).fill('/api/card/YOUR_GITHUB_USERNAME'));
+        expect(response.headers.get('Content-Type')).toBe('image/svg+xml');
+        expect(readme).not.toContain('/api/pet/card');
     });
 });

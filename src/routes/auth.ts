@@ -89,6 +89,7 @@ authRouter.get('/callback', async (c) => {
 
         const pet = await db.fetchPet(user.userId);
         const turnedOn = allowPrivate && !before?.allowPrivateRepos;
+        if (turnedOn) createLogger(crypto.randomUUID()).audit('private_enabled', user.userId);
         return c.redirect(pet ? `/dashboard${turnedOn ? '?notice=private_on' : ''}` : '/onboarding');
     } catch (error) {
         createLogger(crypto.randomUUID()).error('oauth exchange failed', describeError(error));

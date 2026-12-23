@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { AppError, describeError, errorHandler } from '../src/shared/errors';
 import { createLogger, LogFields } from '../src/shared/logger';
 import {
-    parseDifficulty, parseGithubEvents, parseLocale, parsePetName, parseUsername,
+    parseDebugActivity, parseDebugStats, parseDifficulty, parseFlag, parseGithubEvents,
+    parseLocale, parsePetId, parsePetName, parseUsername,
 } from '../src/shared/validation';
 
 describe('logger (NFR-02, NFR-09)', () => {
@@ -57,6 +58,16 @@ describe('validation (NFR-04)', () => {
         expect(parseLocale('fr')).toBeNull();
         expect(parseUsername('octo-cat')).toBe('octo-cat');
         expect(parseUsername('a/b')).toBeNull();
+        expect(parseUsername('demo_user')).toBe('demo_user');
+        expect(parsePetId('mock-pet-456')).toBe('mock-pet-456');
+        expect(parsePetId("1' OR '1")).toBeNull();
+        expect(parseFlag('false')).toBe(false);
+        expect(parseFlag('')).toBeNull();
+        expect(parseDebugStats({ condition: '50', xp: '10', stage: '2', trait: '' }))
+            .toEqual({ condition: 50, xp: 10, stage: 2, trait: null });
+        expect(parseDebugStats({ condition: '50', xp: '10', stage: '2.5', trait: '' })).toBeNull();
+        expect(parseDebugActivity('PUSH')).toBe('PUSH');
+        expect(parseDebugActivity(undefined)).toBeNull();
     });
 
     it('rejects a malformed events response', () => {

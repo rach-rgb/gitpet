@@ -16,7 +16,8 @@ declare module 'hono' {
 export function isPublicPath(path: string): boolean {
     const p = path.length > 1 ? path.replace(/\/+$/, '') : path;
     return p === '/' || p === '/guide' || p === '/api/locale' || p === '/debug'
-        || p.startsWith('/auth/') || p.startsWith('/api/card/') || p.startsWith('/debug/');
+        || p.startsWith('/auth/') || p.startsWith('/api/card/') || p.startsWith('/debug/')
+        || p.startsWith('/assets/');
 }
 
 /** Deny by default, so that a new route is protected without extra code. */
