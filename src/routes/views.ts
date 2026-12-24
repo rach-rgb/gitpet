@@ -5,6 +5,9 @@ import { renderLayout } from '../shared/style';
 import { Bindings } from '../types';
 import { Locale, getT } from '../shared/i18n';
 import { encodePathSegment, escapeHtml, getSafeLocale } from '../shared/security';
+import { selectSprite } from '../card/renderer';
+import { SpriteRenderer } from '../card/sprite-renderer';
+import type { HallOfFameEntry } from '../shared/types';
 
 import { getCookie } from 'hono/cookie';
 import { buildSuggestions } from '../pet/suggestions';
@@ -477,6 +480,68 @@ viewsRouter.get('/dashboard', async (c) => {
             testId: 'retire-dialog',
         }) : ''}
     `, { username: safeUsername }, locale, 'dashboard', c.req.query('notice')));
+});
+
+/** Still image of a retired pet. Animations need a <style> block, which the page CSP refuses. */
+function renderPortrait(entry: HallOfFameEntry, label: string): string {
+    const renderer = new SpriteRenderer();
+    const sprite = selectSprite(entry.stage, entry.trait);
+    const palette = renderer.getPaletteForState(entry.trait, 'neutral', entry.petId, entry.stage);
+    return `<svg class="hof-sprite" viewBox="0 0 ${sprite.width * sprite.scale} ${sprite.height * sprite.scale}" role="img" aria-label="${escapeHtml(label)}">${renderer.render({ ...sprite, animations: undefined }, palette as Record<string, string>)}</svg>`;
+}
+
+viewsRouter.get('/hall-of-fame', async (c) => {
+    const db = new Database(c.env.DB);
+    const user = await getAuthUser(c, db);
+    const locale = getLocale(c);
+    const t = getT(locale);
+    if (!user) return c.redirect('/auth/login');
+
+    const entries = await db.fetchHallOfFame(user.userId);
+    const hasPet = Boolean(await db.fetchPet(user.userId));
+
+    // Server renders UTC; the client script re-formats into the viewer's local date.
+    const renderDate = (ts: number) => {
+        const iso = new Date(ts * 1000).toISOString();
+        return `<time class="local-full-date" datetime="${iso}">${iso.slice(0, 10)}</time>`;
+    };
+
+    const renderEntry = (e: HallOfFameEntry) => {
+        const days = Math.floor(Math.max(0, e.retiredAt - e.bornAt) / 86400) + 1;
+        const difficulty = t(`onboard_diff_${e.difficulty}` as 'onboard_diff_easy').split(' ')[0];
+        const rows: Array<[string, string]> = [
+            [t('status_together_label'), t('hof_days', { n: days })],
+            [t('hof_born'), renderDate(e.bornAt)],
+            [t('hof_retired'), renderDate(e.retiredAt)],
+            [t('hof_xp'), `${Math.floor(e.xp)} XP`],
+            [t('hof_streak'), t('hof_days', { n: e.streakLongest })],
+        ];
+        return `
+            <li class="card hof-card" data-testid="hof-entry">
+                ${renderPortrait(e, t('alt_pet_card', { name: e.name }))}
+                <h2>${escapeHtml(e.name)}</h2>
+                <div class="row">
+                    <span class="pill">${t(`trait_${e.trait}` as 'trait_lone_coder')}</span>
+                    <span class="badge badge--${e.difficulty}" title="${escapeHtml(t('hof_difficulty'))}">${escapeHtml(difficulty)}</span>
+                </div>
+                <dl class="status-meta">
+                    ${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}
+                </dl>
+            </li>`;
+    };
+
+    return c.html(renderLayout(t('nav_hall'), `
+        <h1>🏆 ${t('nav_hall')}</h1>
+        <p class="page-intro">${t('hof_subtitle')}</p>
+        ${entries.length > 0
+            ? `<ul class="hof-grid">${entries.map(renderEntry).join('')}</ul>`
+            : `
+            <div class="empty-state center">
+                <h3>${t('hof_empty_title')}</h3>
+                <p class="muted text-sm mb-100">${t('hof_empty_desc')}</p>
+                <a href="${hasPet ? '/dashboard' : '/onboarding'}" class="btn btn-sm" data-testid="hof-empty-link">${hasPet ? t('nav_dashboard') : t('onboard_title')}</a>
+            </div>`}
+    `, { username: user.githubUsername }, locale, 'hall', c.req.query('notice')));
 });
 
 viewsRouter.get('/onboarding', async (c) => {

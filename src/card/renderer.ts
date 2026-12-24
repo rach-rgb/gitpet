@@ -47,6 +47,16 @@ function themeCss(theme: CardTheme): string {
 const FONT = `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans KR', sans-serif`;
 const STATE_ICON = { healthy: '😊', hungry: '🍖', sad: '😢', dormant: '💤', neutral: '🙂' } as const;
 
+/** Sprite for a stage and trait; the egg when a grown pet has no known trait. */
+export function selectSprite(stage: number, trait: string | null): PixelMap {
+  if (stage === 1) return (hatchlingSprite as unknown) as PixelMap;
+  if (stage >= 2 && trait && traitSprites[trait]) {
+    // Map stage (if > 4, cap at 4)
+    return (traitSprites[trait][Math.min(stage, 4) as PetStage] as unknown) as PixelMap;
+  }
+  return (eggSprite as unknown) as PixelMap;
+}
+
 export function renderPetCard(pet: Pet, dashboardUrl?: string, locale: CardLocale = 'en', theme: CardTheme = 'light'): string {
   const L = CARD_TEXT[locale] ?? CARD_TEXT.en;
   const { name, condition, xp, difficulty, stage, trait, isDormant } = pet;
@@ -69,16 +79,7 @@ export function renderPetCard(pet: Pet, dashboardUrl?: string, locale: CardLocal
   const palette = renderer.getPaletteForState(trait, state, pet.petId, stage);
 
   // 2. Select Sprite
-  let sprite: PixelMap = (eggSprite as unknown) as PixelMap;
-  if (stage === 1) {
-    sprite = (hatchlingSprite as unknown) as PixelMap;
-  } else if (stage >= 2 && trait && traitSprites[trait]) {
-    // Map stage (if > 4, cap at 4)
-    const mappedStage = Math.min(stage, 4) as PetStage;
-    sprite = (traitSprites[trait][mappedStage] as unknown) as PixelMap;
-  }
-
-  const spriteSvg = renderer.render(sprite, palette as any);
+  const spriteSvg = renderer.render(selectSprite(stage, trait), palette as any);
 
   const getStatColor = (val: number) => val >= 70 ? '#10b981' : val >= 40 ? '#f59e0b' : '#ef4444';
 

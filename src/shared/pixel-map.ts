@@ -30,7 +30,7 @@ export interface PixelMap {
     scale: number;
     palette: Record<string, string | null>; // "1": "#hex"
     groups: Record<string, [number, number][]>;
-    animations: Record<string, SpriteAnimation>;
+    animations?: Record<string, SpriteAnimation>;
     frames: {
         default: number[][]; // Grid of palette indices
     };

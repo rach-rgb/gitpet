@@ -12,7 +12,7 @@ beforeEach(async () => {
 
 describe('access control (NFR-05)', () => {
     it.each([
-        ['GET', '/dashboard'], ['GET', '/onboarding'], ['POST', '/api/user/settings'],
+        ['GET', '/dashboard'], ['GET', '/onboarding'], ['GET', '/hall-of-fame'], ['POST', '/api/user/settings'],
         ['POST', '/api/user/delete'], ['POST', '/api/pet'], ['POST', '/api/pet/reset'],
         ['POST', '/api/pet/retire'], ['GET', '/not-a-route'],
     ])('requires a session for %s %s', async (method, path) => {

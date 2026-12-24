@@ -52,6 +52,7 @@ export const APP_SCRIPT = String.raw`
     const shortDate = new Intl.DateTimeFormat(lang, { month: 'numeric', day: 'numeric' });
     const fullDate = new Intl.DateTimeFormat(lang, { dateStyle: 'long' });
     format('time.local-time', (el, d) => { el.textContent = fmt.format(d); });
+    format('time.local-full-date', (el, d) => { el.textContent = fullDate.format(d); });
     format('time.local-date', (el, d) => {
         el.textContent = shortDate.format(d);
         el.title = fullDate.format(d);

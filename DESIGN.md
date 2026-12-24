@@ -99,6 +99,7 @@ size:
 | `.seg` | Segmented radio group (share format/theme/language) |
 | `.diff-option` | Selectable difficulty card (onboarding) |
 | `.diff-tile` | Static difficulty tile (guide) |
+| `.hof-grid` / `.hof-card` | Retired pets with a still sprite (`/hall-of-fame`) |
 | `dialog.modal` | Confirmation dialog rendered by `renderConfirmDialog()` |
 | `.toast` | Post-redirect feedback; driven by whitelisted `?notice=` keys |
 | `.table` | Simple bordered table, wrap in `.table-wrap` for overflow |
@@ -143,6 +144,6 @@ CSS variables inside the SVG so themes only swap the variable block.
 |---|---|
 | ≤ 960px | Header padding shrinks; dashboard card + status panel stack; share preview moves below the snippet |
 | ≤ 768px | 64px single-row header with short language label (`KO`/`EN`); `.grid-2` → 1 column; card padding 1.25rem; activity rows stack deltas under the title; buttons may wrap |
-| ≤ 420px | Guide link hidden from the header (still reachable from the tips card on the dashboard) |
+| ≤ 420px | Guide link hidden from the header (still reachable from the tips card on the dashboard); tighter header spacing. The Hall of Fame link shows only its 🏆 icon from 768px down |
 
 The layout must never scroll horizontally at 360px+.

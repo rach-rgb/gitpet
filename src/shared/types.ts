@@ -18,6 +18,19 @@ export interface User {
     allowPrivateRepos?: boolean;
 }
 
+/** Snapshot of a retired pet, as stored in hall_of_fame. */
+export interface HallOfFameEntry {
+    name: string;
+    stage: PetStage;
+    trait: string;
+    difficulty: Pet['difficulty'];
+    xp: number;
+    streakLongest: number;
+    petId: string;
+    bornAt: number;
+    retiredAt: number;
+}
+
 export interface Pet {
     petId: string;
     userId: string;
