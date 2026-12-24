@@ -107,6 +107,8 @@ Counts are approximate and kept per Cloudflare location. Before deploying:
    of `[[ratelimits]]`, remove both blocks and deploy again. The Worker then counts in memory per
    instance, which is not a shared limit.
 3. Request `/auth/login` six or more times within a minute and expect `429`.
+   On a preview version, 150 card requests for one name in 6 seconds got **no** `429`, so check the
+   card limit too (61 or more requests for one name) and do not assume the limits are enforced.
 4. A `rate limit binding missing` warning in the logs means the memory fallback is in use.
 
 ### Authentication records
