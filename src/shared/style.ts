@@ -2,7 +2,7 @@ import { Locale, TKey, getT } from './i18n';
 import { escapeHtml, getSafeLocale } from './security';
 import { assetUrl } from './assets';
 
-export type NavKey = 'home' | 'dashboard' | 'guide' | 'onboarding';
+export type NavKey = 'home' | 'dashboard' | 'hall' | 'guide' | 'onboarding';
 
 /** Whitelisted ?notice= keys that can be shown as a toast after a redirect. */
 const NOTICES: Record<string, { key: TKey; kind: 'success' | 'error' }> = {
@@ -59,6 +59,7 @@ export function renderLayout(
         <a href="/" class="logo">👾 GitChi</a>
         <nav aria-label="Main">
             ${user ? `<a href="/dashboard" class="nav-link"${current('dashboard')}>${t('nav_dashboard')}</a>` : ''}
+            ${user ? `<a href="/hall-of-fame" class="nav-link"${current('hall')} aria-label="${escapeHtml(t('nav_hall'))}" data-testid="nav-hall-link">🏆<span class="nav-label"> ${t('nav_hall')}</span></a>` : ''}
             <a href="/guide" class="nav-link nav-guide"${current('guide')}>${t('nav_guide')}</a>
             <a href="/api/locale?lang=${otherLocale}" class="btn btn-secondary btn-sm" lang="${otherLocale}" aria-label="${otherLocale === 'en' ? 'Switch to English' : '한국어로 보기'}">
                 🌐 <span class="lang-full">${otherLocale === 'en' ? 'English' : '한국어'}</span><span class="lang-short">${otherLocale.toUpperCase()}</span>

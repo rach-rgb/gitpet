@@ -338,6 +338,13 @@ details[open] > summary .summary-arrow { transform: rotate(0deg); }
 .diff-tile-title { font-weight: 800; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; }
 .diff-tile-desc { font-size: 0.9rem; color: var(--muted); }
 
+/* ---------- Hall of Fame ---------- */
+.hof-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+.hof-card { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; text-align: center; overflow-wrap: anywhere; }
+.hof-sprite { width: 128px; height: 128px; }
+.hof-card .status-meta { width: 100%; margin: 0; text-align: left; }
+.hof-card .status-meta dt { min-width: 5.5rem; }
+
 /* ---------- Difficulty picker ---------- */
 .diff-picker { border: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.75rem; margin-bottom: 1.5rem; }
 .diff-picker legend { grid-column: 1 / -1; }
@@ -470,7 +477,7 @@ footer {
   header { padding: 0 1rem; height: 64px; }
   .logo { font-size: 1.2rem; }
   nav { gap: 0.75rem; }
-  .lang-full { display: none; }
+  .lang-full, .nav-label { display: none; }
   .lang-short { display: inline; }
   main { padding: 2rem 1rem; }
   .card, .card--lg { padding: 1.25rem; }
@@ -493,6 +500,10 @@ footer {
 
 @media (max-width: 420px) {
   .nav-guide { display: none; }
+  header { padding: 0 0.6rem; gap: 0.5rem; }
+  .logo { font-size: 1.05rem; gap: 0.3rem; }
+  nav { gap: 0.5rem; }
+  header .btn { padding-left: 0.5rem; padding-right: 0.5rem; white-space: nowrap; }
 }
 
 /* ---------- One-off adjustments (keep last so that they win) ---------- */

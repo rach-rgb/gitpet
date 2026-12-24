@@ -1,5 +1,5 @@
 import { D1Database } from '@cloudflare/workers-types';
-import { User, Pet, PetStage, PetTrait, TraitTally, ActivityLog } from './types';
+import { User, Pet, PetStage, PetTrait, TraitTally, ActivityLog, HallOfFameEntry } from './types';
 import type { SyncResult } from '../pet/scoring';
 
 /**
@@ -289,12 +289,23 @@ export class Database {
             .run();
     }
 
-    async fetchHallOfFame(userId: string): Promise<any[]> {
+    /** Retired pets of a user, latest retirement first. */
+    async fetchHallOfFame(userId: string): Promise<HallOfFameEntry[]> {
         const result = await this.db
             .prepare('SELECT * FROM hall_of_fame WHERE user_id = ? ORDER BY retired_at DESC')
             .bind(userId)
-            .all();
-        return result.results || [];
+            .all<any>();
+        return (result.results || []).map((r) => ({
+            petId: r.pet_id,
+            name: r.name,
+            stage: r.stage,
+            trait: r.trait,
+            difficulty: r.difficulty,
+            xp: r.xp,
+            streakLongest: r.streak_longest,
+            bornAt: r.born_at,
+            retiredAt: r.retired_at,
+        }));
     }
 
     async fetchRecentActivity(userId: string, limit: number = 5): Promise<any[]> {

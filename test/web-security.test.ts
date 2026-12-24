@@ -125,6 +125,14 @@ describe('pages have nothing inline or external (FR-11, NFR-08)', () => {
         expect(html).toContain('data-testid="share-copy-button"');
     });
 
+    it('on the hall of fame, with a retired pet', async () => {
+        const { cookie, petId } = await userWithPet({ stage: 4 });
+        await env.DB.prepare(`UPDATE pets SET trait = 'sprinter'`).run();
+        await send(`/api/pet/retire?petId=${petId}`, form(cookie, ''));
+
+        check(await page('/hall-of-fame', cookie));
+    });
+
     it('on the debug dashboard', async () => {
         await seedUser('mock-user-123');
         await seedPet('mock-user-123');
