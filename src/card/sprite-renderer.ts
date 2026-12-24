@@ -1,6 +1,16 @@
 import { ColorPalette, BASE_PALETTES } from '../shared/sprites';
 import { PixelMap, SpriteAnimation } from '../shared/pixel-map';
 
+/** Each color of a palette as a dimmed grey of the same brightness. */
+function greyed(palette: ColorPalette): ColorPalette {
+    const entries = Object.entries(palette).map(([key, color]) => {
+        const [r, g, b] = [1, 3, 5].map((i) => parseInt(color!.slice(i, i + 2), 16));
+        const level = Math.round((0.299 * r + 0.587 * g + 0.114 * b) * 0.5).toString(16).padStart(2, '0');
+        return [key, `#${level}${level}${level}`];
+    });
+    return Object.fromEntries(entries) as ColorPalette;
+}
+
 /**
  * Renders a pixel map sprite into SVG <rect> elements.
  * Supports palette transformation and CSS animations.
@@ -112,13 +122,14 @@ export class SpriteRenderer {
 
         switch (state) {
             case 'sick':
-                return { ...base, primary: '#8b9a47', secondary: '#6e7a35', base: '#8b9a47', shadow: '#6e7a35', highlight: '#a2b158' };
+                return { ...base, primary: '#8b9a47', secondary: '#6e7a35', base: '#8b9a47', shadow: '#6e7a35', highlight: '#a2b158', secondaryShade: '#586230' };
             case 'sad':
-                return { ...base, primary: '#708090', secondary: '#4682b4', base: '#708090', shadow: '#4682b4', highlight: '#8da1b3' };
+                return { ...base, primary: '#708090', secondary: '#4682b4', base: '#708090', shadow: '#4682b4', highlight: '#8da1b3', secondaryShade: '#365a82' };
             case 'hungry':
-                return { ...base, primary: '#d2691e', secondary: '#8b4513', base: '#d2691e', shadow: '#8b4513', highlight: '#df7c38' };
+                return { ...base, primary: '#d2691e', secondary: '#8b4513', base: '#d2691e', shadow: '#8b4513', highlight: '#df7c38', secondaryShade: '#6d3713' };
             case 'dormant':
-                return { ...base, outline: '#1a1a1a', primary: '#555555', secondary: '#333333', base: '#555555', shadow: '#333333', highlight: '#777777', accent1: '#444444', accent2: '#666666' };
+                // Props have their own keys, so every color is greyed before the fixed body tones.
+                return { ...greyed(base), outline: '#1a1a1a', primary: '#555555', secondary: '#333333', base: '#555555', shadow: '#333333', highlight: '#777777', secondaryShade: '#262626', accent1: '#444444', accent2: '#666666', shell: '#8a8a8a', shellShade: '#5e5e5e' };
             default:
                 return base;
         }
