@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from 'cloudflare:test';
 import { isPublicPath } from '../src/middleware/auth';
 import { isAllowed } from '../src/middleware/rateLimit';
-import { form, send, sessionFor } from './auth-helpers';
+import { allowAll, form, send, sessionFor } from './auth-helpers';
 import { resetDb, row, seedPet, seedUser } from './helpers';
 
 beforeEach(async () => {
@@ -84,6 +84,19 @@ describe('rate limits (FR-10)', () => {
         const refused = await send('/api/card/someone', {}, real);
         expect(refused.headers.get('Retry-After')).toBe('60');
         expect(refused.headers.get('Cache-Control')).toBe('no-store');
+    });
+
+    it('limits logins even when the binding allows everything', async () => {
+        const result = await statuses(6, () => '/auth/login', fromIp('10.0.0.3'), { LOGIN_LIMITER: allowAll });
+
+        expect(result).toEqual([302, 302, 302, 302, 302, 429]);
+    });
+
+    it('limits one card name even when the binding allows everything', async () => {
+        const result = await statuses(61, () => '/api/card/busy', {}, { CARD_LIMITER: allowAll });
+
+        expect(result.slice(0, 60)).toEqual(Array(60).fill(200));
+        expect(result[60]).toBe(429);
     });
 
     it('refuses logins but serves cards when the limiter fails', async () => {

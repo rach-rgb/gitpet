@@ -100,15 +100,17 @@ To roll back, redeploy the previous version; the added columns can stay. Restore
 
 ### Rate limiting
 `wrangler.toml` defines two Rate Limiting bindings (login: 5/min per IP, card: 60/min per username).
-Counts are approximate and kept per Cloudflare location. Before deploying:
+Counts are approximate and kept per Cloudflare location. The Worker also counts every request in
+memory, because the bindings were observed to allow everything on the Free plan. The memory count
+is per instance, so it is not a shared limit. Before deploying:
 
 1. Check that `namespace_id` `1001` and `1002` are not used by another Worker in your account.
 2. Deploy. Support on the Workers Free plan has **not been verified**: if the deploy fails because
    of `[[ratelimits]]`, remove both blocks and deploy again. The Worker then counts in memory per
    instance, which is not a shared limit.
 3. Request `/auth/login` six or more times within a minute and expect `429`.
-   On a preview version, 150 card requests for one name in 6 seconds got **no** `429`, so check the
-   card limit too (61 or more requests for one name) and do not assume the limits are enforced.
+   The card limit is 61 or more requests for one name; requests may reach several instances, so
+   it can take more than that.
 4. A `rate limit binding missing` warning in the logs means the memory fallback is in use.
 
 ### Authentication records
