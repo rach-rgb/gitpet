@@ -6,20 +6,29 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:migrate": "wrangler d1 execute petgotchi-db --local --file=migrations/schema.sql",
-    "db:seed": "wrangler d1 execute petgotchi-db --local --file=migrations/seed.sql",
-    "test": "tsc --noEmit"
+    "db:migrate": "wrangler d1 migrations apply petgotchi-db --local",
+    "db:seed": "wrangler d1 execute petgotchi-db --local --file=seeds/seed.sql",
+    "test": "tsc --noEmit && tsc --noEmit -p test && vitest run",
+    "db:migrate:remote": "wrangler d1 migrations apply petgotchi-db --remote"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.13.2",
     "@cloudflare/workers-types": "^5.20260708.1",
     "typescript": "^5.9.3",
-    "wrangler": "^4.108.0"
+    "vitest": "4.1.12",
+    "wrangler": "4.108.0"
   },
   "dependencies": {
-    "hono": "^4.12.28"
+    "hono": "4.13.28"
+  },
+  "overrides": {
+    "sharp": "0.35.5",
+    "undici": "7.30.1",
+    "ws": "8.23.1",
+    "semver": "7.8.6"
   }
 }

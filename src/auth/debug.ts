@@ -2,8 +2,8 @@ import { Hono } from 'hono';
 import { setCookie } from 'hono/cookie';
 import { signSession } from '../shared/utils';
 import { Database } from '../shared/db';
-import { PetStage, PetTrait } from '../shared/types';
 import { escapeHtml, requireSameOrigin } from '../shared/security';
+import { parseDebugActivity, parseDebugStats } from '../shared/validation';
 import { CONDITION_PER_ACTIVITY, REWARDS } from '../pet/rewards';
 
 type Bindings = {
@@ -42,17 +42,13 @@ debugApp.get('/login', async (c) => {
  */
 debugApp.post('/stats', async (c) => {
     const db = new Database(c.env.DB);
-    const body = await c.req.parseBody();
+    const stats = parseDebugStats(await c.req.parseBody());
+    if (!stats) return c.text('Invalid input', 400);
 
     const pet = await db.fetchPet(MOCK_USER_ID);
     if (!pet) return c.text('Pet not found', 404);
 
-    await db.updatePetStats(pet.petId, {
-        condition: parseFloat(body.condition as string),
-        xp: parseInt(body.xp as string),
-        stage: parseInt(body.stage as string) as PetStage,
-        trait: body.trait as PetTrait,
-    });
+    await db.updatePetStats(pet.petId, stats);
 
     return c.redirect('/debug?msg=Stats updated');
 });
@@ -62,8 +58,8 @@ debugApp.post('/stats', async (c) => {
  */
 debugApp.post('/activity', async (c) => {
     const db = new Database(c.env.DB);
-    const body = await c.req.parseBody();
-    const type = body.type as string;
+    const type = parseDebugActivity((await c.req.parseBody()).type);
+    if (!type) return c.text('Invalid input', 400);
 
     const pet = await db.fetchPet(MOCK_USER_ID);
     if (!pet) return c.text('Pet not found', 404);
@@ -131,65 +127,68 @@ debugApp.get('/', async (c) => {
     const traits = ['lone_coder', 'collaborator', 'craftsman', 'architect', 'sprinter'];
     const stages = [2, 3, 4];
 
-    let html = `
-        <div style="max-width: 1200px; margin: 0 auto; padding: 2rem;">
-            ${safeMsg ? `<div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); color: #10b981; padding: 1rem; border-radius: 0.75rem; margin-bottom: 2rem; font-weight: 600;">✅ ${safeMsg}</div>` : ''}
+    const activityButton = (type: string, label: string) =>
+        `<form action="/debug/activity" method="POST"><input type="hidden" name="type" value="${type}"/><button type="submit" class="btn" data-testid="debug-activity-${type.toLowerCase().replace('_', '-')}-button">${label}</button></form>`;
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 3rem;">
+    let html = `
+        <div class="debug">
+            ${safeMsg ? `<div class="debug-msg">✅ ${safeMsg}</div>` : ''}
+
+            <div class="debug-columns">
                 <!-- Live Preview -->
-                <div class="card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; min-height: 400px;">
-                    <h3 style="margin-bottom: 1.5rem; color: var(--text-muted); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.1em;">Live Card Preview</h3>
+                <div class="card debug-preview">
+                    <h3>Live Card Preview</h3>
                     ${pet ? `
-                        <img src="/debug/card?t=${Date.now()}" style="width: 100%; max-width: 420px; border-radius: 1rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);" />
-                        <p style="margin-top: 1.5rem; font-size: 0.8rem; color: var(--text-muted);">Points to /debug/card</p>
+                        <img src="/debug/card?t=${Date.now()}" alt="" />
+                        <p>Points to /debug/card</p>
                     ` : `
-                        <div style="color: var(--text-muted); font-style: italic;">No pet found for mock user.</div>
+                        <div class="debug-empty">No pet found for mock user.</div>
                     `}
                 </div>
 
                 <!-- Control Panel -->
-                <div class="card" style="padding: 2rem;">
-                    <h3 style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem;">Control Panel</h3>
-                    
-                    <section style="margin-bottom: 2rem;">
-                        <h4 style="font-size: 0.85rem; color: var(--primary); margin-bottom: 1rem;">Simulate GitHub Activity</h4>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
-                            <form action="/debug/activity" method="POST"><input type="hidden" name="type" value="PUSH"/><button type="submit" class="btn" style="width: 100%; font-size: 0.8rem; padding: 0.6rem;">Push (Commit)</button></form>
-                            <form action="/debug/activity" method="POST"><input type="hidden" name="type" value="PR_OPEN"/><button type="submit" class="btn" style="width: 100%; font-size: 0.8rem; padding: 0.6rem;">PR Opened</button></form>
-                            <form action="/debug/activity" method="POST"><input type="hidden" name="type" value="PR_MERGE"/><button type="submit" class="btn" style="width: 100%; font-size: 0.8rem; padding: 0.6rem;">PR Merged</button></form>
-                            <form action="/debug/activity" method="POST"><input type="hidden" name="type" value="REVIEW"/><button type="submit" class="btn" style="width: 100%; font-size: 0.8rem; padding: 0.6rem;">Code Review</button></form>
+                <div class="card">
+                    <h3 class="debug-panel-title">Control Panel</h3>
+
+                    <section class="debug-section">
+                        <h4>Simulate GitHub Activity</h4>
+                        <div class="debug-actions">
+                            ${activityButton('PUSH', 'Push (Commit)')}
+                            ${activityButton('PR_OPEN', 'PR Opened')}
+                            ${activityButton('PR_MERGE', 'PR Merged')}
+                            ${activityButton('REVIEW', 'Code Review')}
                         </div>
                     </section>
 
                     <section>
-                        <h4 style="font-size: 0.85rem; color: var(--primary); margin-bottom: 1rem;">Manual Stat Editor</h4>
-                        <form action="/debug/stats" method="POST" style="display: flex; flex-direction: column; gap: 1rem;">
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <h4>Manual Stat Editor</h4>
+                        <form action="/debug/stats" method="POST" class="debug-form">
+                            <div class="debug-fields">
                                 <div>
-                                    <label style="display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Condition (0-100)</label>
-                                    <input type="number" name="condition" value="${pet?.condition ?? 100}" step="1" min="0" max="100" />
+                                    <label>Condition (0-100)</label>
+                                    <input type="number" name="condition" value="${pet?.condition ?? 100}" step="1" min="0" max="100" data-testid="debug-condition-input" />
                                 </div>
                                 <div>
-                                    <label style="display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">XP</label>
-                                    <input type="number" name="xp" value="${pet?.xp || 0}" step="10" />
+                                    <label>XP</label>
+                                    <input type="number" name="xp" value="${pet?.xp || 0}" step="10" data-testid="debug-xp-input" />
                                 </div>
                             </div>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                            <div class="debug-fields">
                                 <div>
-                                    <label style="display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Stage (0-4)</label>
-                                    <select name="stage">
+                                    <label>Stage (0-4)</label>
+                                    <select name="stage" data-testid="debug-stage-select">
                                         ${[0, 1, 2, 3, 4].map(s => `<option value="${s}" ${pet?.stage === s ? 'selected' : ''}>Stage ${s}</option>`).join('')}
                                     </select>
                                 </div>
                                 <div>
-                                    <label style="display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Trait</label>
-                                    <select name="trait">
+                                    <label>Trait</label>
+                                    <select name="trait" data-testid="debug-trait-select">
                                         <option value="">None (Youngling)</option>
                                         ${traits.map(t => `<option value="${t}" ${pet?.trait === t ? 'selected' : ''}>${t.toUpperCase()}</option>`).join('')}
                                     </select>
                                 </div>
                             </div>
-                            <button type="submit" class="btn" style="margin-top: 0.5rem; background: rgba(255,255,255,0.1); border: 1px solid var(--border);">Update Pet Stats</button>
+                            <button type="submit" class="btn debug-submit" data-testid="debug-stats-submit-button">Update Pet Stats</button>
                         </form>
                     </section>
                 </div>

@@ -1,5 +1,6 @@
 import { D1Database } from '@cloudflare/workers-types';
-import { User, Pet, TraitTally, ActivityLog } from './types';
+import { User, Pet, PetStage, PetTrait, TraitTally, ActivityLog } from './types';
+import type { SyncResult } from '../pet/scoring';
 
 /**
  * Helper to map DB snake_case columns to camelCase TS interfaces.
@@ -42,15 +43,29 @@ function mapPet(row: any): Pet {
     };
 }
 
+export interface SyncTarget {
+    userId: string;
+    username: string;
+    tokenEncrypted: string;
+    allowPrivate: boolean;
+    pet: Pet;
+    /** Last successful sync of this pet; null before the first one. */
+    lastSyncedAt: number | null;
+}
+
+export interface EvolutionChange {
+    pet: Pet;
+    nextStage: PetStage;
+    /** Set only when this evolution locks the trait. */
+    trait: PetTrait | null;
+    now: number;
+}
+
 export class Database {
     private db: D1Database;
 
     constructor(db: D1Database) {
         this.db = db;
-        // Ensure allow_private_repos column exists for existing SQLite/D1 databases
-        try {
-            this.db.prepare('ALTER TABLE users ADD COLUMN allow_private_repos INTEGER NOT NULL DEFAULT 0').run().catch(() => {});
-        } catch {}
     }
 
     async fetchUserByGithubId(githubId: number): Promise<User | null> {
@@ -75,17 +90,19 @@ export class Database {
                 github_username = excluded.github_username,
                 token_encrypted = excluded.token_encrypted,
                 last_active = excluded.last_active,
-                allow_private_repos = CASE WHEN excluded.allow_private_repos = 1 THEN 1 ELSE users.allow_private_repos END
+                allow_private_repos = excluded.allow_private_repos
         `).bind(userId, user.githubId, user.githubUsername, user.tokenEncrypted, now, now, allowPrivate)
             .run();
 
         return (await this.fetchUserByGithubId(user.githubId))!;
     }
 
-    async updateUserSettings(userId: string, allowPrivateRepos: boolean): Promise<void> {
-        await this.db.prepare('UPDATE users SET allow_private_repos = ? WHERE user_id = ?')
-            .bind(allowPrivateRepos ? 1 : 0, userId)
-            .run();
+    /** Forgets the GitHub grant: no token, no private tracking, no sessions. */
+    async clearGrant(userId: string): Promise<void> {
+        await this.db.batch([
+            this.db.prepare("UPDATE users SET token_encrypted = '', allow_private_repos = 0 WHERE user_id = ?").bind(userId),
+            this.db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+        ]);
     }
 
 
@@ -99,22 +116,26 @@ export class Database {
         return row ? mapPet(row) : null;
     }
 
+    /** Creates a pet and resets the trait tally left by an earlier pet. */
     async createPet(pet: any): Promise<Pet> {
         const now = Math.floor(Date.now() / 1000);
         const petId = crypto.randomUUID();
-        await this.db.prepare(`
-            INSERT INTO pets (pet_id, user_id, name, difficulty, created_at, updated_at, born_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        `).bind(petId, pet.userId, pet.name, pet.difficulty, now, now, now)
-            .run();
-
-        await this.db.prepare(`
-            INSERT OR IGNORE INTO trait_tally (
-                user_id, solo_commit_score, social_score, quality_score,
-                diversity_score, streak_score, tracking_until, is_locked
-            ) VALUES (?, 0, 0, 0, 0, 0, ?, 0)
-        `).bind(pet.userId, now + 90 * 86400)
-            .run();
+        await this.db.batch([
+            this.db.prepare(`
+                INSERT INTO pets (pet_id, user_id, name, difficulty, created_at, updated_at, born_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            `).bind(petId, pet.userId, pet.name, pet.difficulty, now, now, now),
+            this.db.prepare(`
+                INSERT INTO trait_tally (
+                    user_id, solo_commit_score, social_score, quality_score,
+                    diversity_score, streak_score, tracking_until, is_locked
+                ) VALUES (?, 0, 0, 0, 0, 0, ?, 0)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    solo_commit_score = 0, social_score = 0, quality_score = 0,
+                    diversity_score = 0, streak_score = 0,
+                    tracking_until = excluded.tracking_until, is_locked = 0
+            `).bind(pet.userId, now + 90 * 86400),
+        ]);
 
         return (await this.fetchPetById(petId))!;
     }
@@ -151,11 +172,13 @@ export class Database {
         await this.db.prepare('INSERT INTO oauth_states (state, created_at) VALUES (?, ?)').bind(state, now).run();
     }
 
+    /** Single use within 10 minutes: the delete is the check. */
     async consumeOAuthState(state: string): Promise<boolean> {
-        const result = await this.db.prepare('SELECT * FROM oauth_states WHERE state = ?').bind(state).first();
-        if (!result) return false;
-        await this.db.prepare('DELETE FROM oauth_states WHERE state = ?').bind(state).run();
-        return true;
+        const tenMinutesAgo = Math.floor(Date.now() / 1000) - 600;
+        const result = await this.db.prepare('DELETE FROM oauth_states WHERE state = ? AND created_at >= ?')
+            .bind(state, tenMinutesAgo)
+            .run();
+        return result.meta.changes === 1;
     }
 
     async fetchTraitTally(userId: string): Promise<TraitTally | null> {
@@ -173,56 +196,88 @@ export class Database {
         };
     }
 
-    async upsertTraitTally(userId: string, updates: Partial<TraitTally>): Promise<void> {
-        const mapping: Record<string, string> = {
-            soloCommitScore: 'solo_commit_score',
-            socialScore: 'social_score',
-            qualityScore: 'quality_score',
-            diversityScore: 'diversity_score',
-            streakScore: 'streak_score',
-            trackingUntil: 'tracking_until',
-            isLocked: 'is_locked'
+    // --- Sync ---
+
+    /** Users with a pet and a token, the longest-unattempted first. */
+    async fetchSyncTargets(max: number): Promise<{ targets: SyncTarget[]; total: number }> {
+        const result = await this.db.prepare(`
+            SELECT p.*, u.github_username, u.token_encrypted, u.allow_private_repos,
+                   COUNT(*) OVER () AS total_targets
+            FROM users u JOIN pets p ON p.user_id = u.user_id
+            WHERE u.token_encrypted != ''
+            ORDER BY u.last_sync_attempt_at ASC, u.user_id ASC
+            LIMIT ?
+        `).bind(max).all<any>();
+
+        return {
+            total: result.results[0]?.total_targets ?? 0,
+            targets: result.results.map((row) => ({
+                userId: row.user_id,
+                username: row.github_username,
+                tokenEncrypted: row.token_encrypted,
+                allowPrivate: !!row.allow_private_repos,
+                pet: mapPet(row),
+                lastSyncedAt: row.last_synced_at,
+            })),
         };
-        const entries = Object.entries(updates).filter(([k]) => mapping[k]);
-        if (entries.length === 0) return;
+    }
 
-        const now = Math.floor(Date.now() / 1000);
-        const valuesByColumn = new Map(
-            entries.map(([k, v]) => [mapping[k], typeof v === 'boolean' ? (v ? 1 : 0) : v])
+    async markSyncAttempt(userIds: string[], at: number): Promise<void> {
+        const placeholders = userIds.map(() => '?').join(', ');
+        await this.db.prepare(`UPDATE users SET last_sync_attempt_at = ? WHERE user_id IN (${placeholders})`)
+            .bind(at, ...userIds)
+            .run();
+    }
+
+    async findProcessed(userId: string, since: number): Promise<Set<string>> {
+        const result = await this.db
+            .prepare('SELECT event_id FROM processed_events WHERE user_id = ? AND processed_at >= ?')
+            .bind(userId, since)
+            .all<{ event_id: string }>();
+        return new Set(result.results.map((row) => row.event_id));
+    }
+
+    /**
+     * Saves one sync atomically. A key that already exists (concurrent run)
+     * fails the whole batch, so rewards are never applied twice.
+     */
+    async applySync(result: SyncResult): Promise<void> {
+        const { userId, petId, now, pet, traitDelta } = result;
+
+        const statements = [
+            ...result.processedKeys.map((key) => this.db
+                .prepare('INSERT INTO processed_events (event_id, user_id, processed_at) VALUES (?, ?, ?)')
+                .bind(key, userId, now)),
+            ...result.activities.map((activity) => this.activityInsert(activity)),
+        ];
+
+        if (traitDelta.coder || traitDelta.collaborator || traitDelta.explorer) {
+            statements.push(this.db.prepare(`
+                INSERT INTO trait_tally (
+                    user_id, solo_commit_score, social_score, quality_score,
+                    diversity_score, streak_score, tracking_until, is_locked
+                ) VALUES (?, ?, ?, 0, ?, 0, ?, 0)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    solo_commit_score = solo_commit_score + excluded.solo_commit_score,
+                    social_score = social_score + excluded.social_score,
+                    diversity_score = diversity_score + excluded.diversity_score
+                WHERE is_locked = 0
+            `).bind(userId, traitDelta.coder, traitDelta.collaborator, traitDelta.explorer, now + 90 * 86400));
+        }
+
+        statements.push(
+            this.db.prepare(`
+                UPDATE pets SET hunger = ?, xp = ?, streak_current = ?, streak_longest = ?, streak_last_date = ?,
+                    is_dormant = ?, dormant_since = ?, last_synced_at = ?, updated_at = ?
+                WHERE pet_id = ?
+            `).bind(
+                pet.condition, pet.xp, pet.streakCurrent, pet.streakLongest, pet.streakLastDate,
+                pet.isDormant ? 1 : 0, pet.dormantSince, now, now, petId,
+            ),
+            this.db.prepare('UPDATE users SET last_sync = ? WHERE user_id = ?').bind(now, userId),
         );
-        const updateSets = entries.map(([k]) => `${mapping[k]} = excluded.${mapping[k]}`).join(', ');
 
-        await this.db.prepare(`
-            INSERT INTO trait_tally (
-                user_id, solo_commit_score, social_score, quality_score,
-                diversity_score, streak_score, tracking_until, is_locked
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(user_id) DO UPDATE SET ${updateSets}
-        `)
-            .bind(
-                userId,
-                valuesByColumn.get('solo_commit_score') ?? 0,
-                valuesByColumn.get('social_score') ?? 0,
-                valuesByColumn.get('quality_score') ?? 0,
-                valuesByColumn.get('diversity_score') ?? 0,
-                valuesByColumn.get('streak_score') ?? 0,
-                valuesByColumn.get('tracking_until') ?? now + 90 * 86400,
-                valuesByColumn.get('is_locked') ?? 0
-            )
-            .run();
-    }
-
-    async markEventProcessed(eventId: string, userId: string): Promise<void> {
-        await this.db.prepare('INSERT INTO processed_events (event_id, user_id, processed_at) VALUES (?, ?, ?)')
-            .bind(eventId, userId, Math.floor(Date.now() / 1000))
-            .run();
-    }
-
-    async isEventProcessed(eventId: string, userId: string): Promise<boolean> {
-        const result = await this.db.prepare('SELECT 1 FROM processed_events WHERE event_id = ? AND user_id = ?')
-            .bind(eventId, userId)
-            .first();
-        return !!result;
+        await this.db.batch(statements);
     }
 
     async addToHallOfFame(hof: any): Promise<void> {
@@ -281,15 +336,12 @@ export class Database {
         return today === lastEvolutionDate;
     }
 
-    async createNotification(userId: string, type: string, payload: any): Promise<void> {
-        const notificationId = crypto.randomUUID();
-        await this.db.prepare('INSERT INTO notifications (notification_id, user_id, type, payload, created_at) VALUES (?, ?, ?, ?, ?)')
-            .bind(notificationId, userId, type, JSON.stringify(payload), Math.floor(Date.now() / 1000))
-            .run();
+    async logActivity(activity: ActivityLog): Promise<void> {
+        await this.activityInsert(activity).run();
     }
 
-    async logActivity(activity: ActivityLog): Promise<void> {
-        await this.db.prepare(`
+    private activityInsert(activity: ActivityLog) {
+        return this.db.prepare(`
             INSERT INTO activity_log (
                 log_id, user_id, pet_id, event_type, github_event_id, repo_name,
                 hunger_delta, happiness_delta, xp_delta,
@@ -308,7 +360,50 @@ export class Database {
             activity.multiplier,
             activity.notes,
             activity.scoredAt
-        ).run();
+        );
+    }
+
+    /** Stage change, trait lock, notification and history entry, all or nothing. */
+    async applyEvolution({ pet, nextStage, trait, now }: EvolutionChange): Promise<void> {
+        const statements = [
+            this.db.prepare(`
+                UPDATE pets SET stage = ?, updated_at = ?,
+                    trait = COALESCE(?, trait),
+                    trait_locked_at = CASE WHEN ? IS NULL THEN trait_locked_at ELSE ? END,
+                    hatched_at = CASE WHEN ? = 1 THEN ? ELSE hatched_at END
+                WHERE pet_id = ?
+            `).bind(nextStage, now, trait, trait, now, nextStage, now, pet.petId),
+            this.db.prepare('INSERT INTO notifications (notification_id, user_id, type, payload, created_at) VALUES (?, ?, ?, ?, ?)')
+                .bind(
+                    crypto.randomUUID(), pet.userId, 'evolution',
+                    JSON.stringify({ petName: pet.name, oldStage: pet.stage, newStage: nextStage, trait: trait ?? undefined }),
+                    now,
+                ),
+            this.activityInsert({
+                logId: crypto.randomUUID(),
+                userId: pet.userId,
+                petId: pet.petId,
+                eventType: 'evolution',
+                githubEventId: null,
+                repoName: null,
+                conditionDelta: 0,
+                xpDelta: 0,
+                commitCount: null,
+                linesChanged: null,
+                multiplier: 1.0,
+                notes: `Evolved to Stage ${nextStage}`,
+                scoredAt: now,
+            }),
+        ];
+
+        if (trait) {
+            statements.push(this.db.prepare(`
+                INSERT INTO trait_tally (user_id, tracking_until, is_locked) VALUES (?, ?, 1)
+                ON CONFLICT(user_id) DO UPDATE SET is_locked = 1
+            `).bind(pet.userId, now + 90 * 86400));
+        }
+
+        await this.db.batch(statements);
     }
 
     // --- Security & Session Management ---
