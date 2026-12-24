@@ -1,7 +1,8 @@
 /**
- * Rate limits for login and the public card. Uses the Workers Rate Limiting
- * binding (approximate, per location). Without a binding it falls back to
- * per-instance memory, so that a missing binding cannot lock everyone out.
+ * Rate limits for login and the public card. Every request is counted in this
+ * instance's memory and then by the Workers Rate Limiting binding (approximate,
+ * per location). Either may refuse: the binding was observed to allow everything
+ * on the deployed Worker, so it cannot be the only limit.
  */
 import { Context, MiddlewareHandler } from 'hono';
 import { createLogger } from '../shared/logger';
@@ -45,17 +46,25 @@ function memoryLimit(key: string, limit: number, now: number): boolean {
     return entry.count <= limit;
 }
 
+/** Tests share one instance, so they start each case with empty counters. */
+export function resetMemoryLimits(): void {
+    memory.clear();
+    nextSweep = 0;
+}
+
 export async function isAllowed(env: Partial<Bindings>, kind: LimitKind, key: string): Promise<boolean> {
     const rule = RULES[kind];
     const binding = env[rule.binding];
     const logger = createLogger(crypto.randomUUID());
+
+    if (!memoryLimit(`${kind}:${key}`, rule.limit, Date.now())) return false;
 
     if (!binding) {
         if (!warnedMissing) {
             warnedMissing = true;
             logger.warn('rate limit binding missing, using memory', { action: kind });
         }
-        return memoryLimit(`${kind}:${key}`, rule.limit, Date.now());
+        return true;
     }
 
     try {
