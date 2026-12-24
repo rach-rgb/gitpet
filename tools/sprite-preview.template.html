@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitChi 스프라이트 미리보기</title>
+<style>
+  body { margin: 0; padding: 24px; font-family: system-ui, 'Noto Sans KR', sans-serif; background: #f8fafc; color: #0f172a; }
+  h1 { margin: 0 0 12px; font-size: 22px; }
+  h2 { margin: 28px 0 10px; font-size: 16px; }
+  .controls { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 16px; padding: 10px 0; background: #f8fafc; font-size: 13px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; }
+  figure { margin: 0; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; text-align: center; font-size: 12px; }
+  .stage { display: flex; align-items: flex-end; justify-content: center; min-width: 176px; min-height: 176px; padding: 8px; border-radius: 6px; }
+  .light .stage { background: #fff; }
+  .dark .stage { background: #0d1117; }
+  .checker .stage { background: repeating-conic-gradient(#e2e8f0 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+  canvas { image-rendering: pixelated; }
+  /* Card view: a fixed box with the sprite origin at the left, plus center and floor guides. */
+  .card-view .stage { position: relative; display: block; width: 184px; height: 176px; min-width: 0; min-height: 0; padding: 0; }
+  .card-view canvas { position: absolute; left: 8px; top: 8px; }
+  .card-view .stage::before, .card-view .stage::after { content: ''; position: absolute; z-index: 1; background: rgba(239, 68, 68, .35); }
+  .card-view .stage::before { left: 93px; top: 0; bottom: 0; width: 1px; }
+  .card-view .stage::after { top: 163px; left: 0; right: 0; height: 1px; }
+  .idle canvas { animation: idle 2s ease-in-out infinite; }
+  @keyframes idle { 50% { transform: translateY(-5px); } }
+  .pair { display: flex; gap: 4px; padding: 8px; border: 1px dashed #94a3b8; border-radius: 12px; }
+  figcaption b { display: block; margin: 6px 0 2px; font-size: 13px; }
+  figcaption span { display: block; color: #64748b; }
+  button { margin-top: 6px; font: inherit; cursor: pointer; }
+</style>
+</head>
+<body class="checker idle">
+<h1>GitChi 스프라이트 미리보기</h1>
+<div class="controls">
+  <label>확대 <select id="zoom"><option value="card" selected>카드 실제 크기</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option></select></label>
+  <label>상태 <select id="state"><option value="">기본</option><option value="hungry">hungry</option><option value="sad">sad</option><option value="sick">sick</option><option value="dormant">dormant</option></select></label>
+  <label>알 색상 <select id="egg"></select></label>
+  <label>배경 <select id="bg"><option value="checker">체커</option><option value="light">라이트</option><option value="dark">다크</option></select></label>
+  <label><input type="checkbox" id="anim" checked> 애니메이션</label>
+  <label><input type="checkbox" id="grid"> 격자</label>
+</div>
+<main id="main"></main>
+<script>
+const { palettes, eggs, sprites, drafts } = __DATA__;
+// Mirrors SpriteRenderer.getPaletteForState in src/card/sprite-renderer.ts.
+const STATES = {
+  sick: { primary: '#8b9a47', secondary: '#6e7a35', highlight: '#a2b158' },
+  sad: { primary: '#708090', secondary: '#4682b4', highlight: '#8da1b3' },
+  hungry: { primary: '#d2691e', secondary: '#8b4513', highlight: '#df7c38' },
+  dormant: { outline: '#1a1a1a', primary: '#555555', secondary: '#333333', highlight: '#777777', accent1: '#444444', accent2: '#666666', shell: '#8a8a8a', shellShade: '#5e5e5e', accent1Shade: '#333333', glow: '#777777', iris: '#999999' },
+};
+const GROUPS = [
+  ['알 · 해츨링', /^(egg|hatchling)$/, 'egg'],
+  ['Lone Coder (올빼미)', /^owl\d/, 'lone_coder'],
+  ['Collaborator (강아지)', /^dog/, 'collaborator'],
+  ['Craftsman (비버)', /^beaver/, 'craftsman'],
+  ['Architect (오리)', /^duck/, 'architect'],
+  ['Sprinter (여우)', /^fox/, 'sprinter'],
+];
+const $ = (id) => document.getElementById(id);
+const EGG_NAMES = ['분홍', '파랑', '초록', '노랑', '회색', '보라', '주황'];
+$('egg').append(...eggs.map((_, i) => new Option(EGG_NAMES[i] || i + 1, i)));
+
+// Mirrors greyed() in src/card/sprite-renderer.ts.
+function greyed(palette) {
+  return Object.fromEntries(Object.entries(palette).map(([key, color]) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+    const level = Math.round((0.299 * r + 0.587 * g + 0.114 * b) * 0.5).toString(16).padStart(2, '0');
+    return [key, `#${level}${level}${level}`];
+  }));
+}
+
+function draw(sprite, paletteKey) {
+  const { data } = sprite;
+  const frame = data.frames.default;
+  const state = $('state').value;
+  const override = STATES[state] ? { ...STATES[state] } : {};
+  const tone = state === 'dormant' ? greyed : (palette) => palette;
+  if (override.primary) Object.assign(override, { base: override.primary, shadow: override.secondary });
+  const egg = eggs[$('egg').value];
+  const eggColors = paletteKey === 'egg' ? { ...egg, primary: egg.base, secondary: egg.shadow } : {};
+  const palette = { ...tone({ ...palettes[paletteKey], ...eggColors }), ...override };
+  const cols = Math.max(...frame.map((row) => row.length));
+  // 48px sprites zoom by a smaller step, so they sit at a comparable size next to 32px ones.
+  const zoom = Number($('zoom').value);
+  const scale = $('zoom').value === 'card' ? data.scale : cols >= 48 ? Math.max(1, Math.round(zoom * 32 / cols)) : zoom;
+  const canvas = document.createElement('canvas');
+  canvas.width = cols * scale;
+  canvas.height = frame.length * scale;
+  const ctx = canvas.getContext('2d');
+  const colors = new Set();
+  frame.forEach((row, r) => row.forEach((index, c) => {
+    const key = index && data.palette[index];
+    if (!key) return;
+    ctx.fillStyle = palette[key] || (key.startsWith('#') ? key : '#ff00ff');
+    colors.add(ctx.fillStyle);
+    ctx.fillRect(c * scale, r * scale, scale, scale);
+  }));
+  if ($('grid').checked && scale >= 4) {
+    ctx.fillStyle = 'rgba(128,128,128,.45)';
+    for (let x = 0; x <= cols; x++) ctx.fillRect(x * scale, 0, 1, canvas.height);
+    for (let y = 0; y <= frame.length; y++) ctx.fillRect(0, y * scale, canvas.width, 1);
+  }
+  return { canvas, info: `${cols}×${frame.length} · ${colors.size}색` };
+}
+
+function card(sprite, paletteKey) {
+  const { canvas, info } = draw(sprite, paletteKey);
+  const figure = document.createElement('figure');
+  figure.innerHTML = `<div class="stage"></div><figcaption><b>${sprite.name}</b><span>${info}</span><span>${sprite.path}</span></figcaption><button type="button">PNG 저장</button>`;
+  figure.querySelector('.stage').append(canvas);
+  figure.querySelector('button').onclick = () => {
+    const link = Object.assign(document.createElement('a'), { href: canvas.toDataURL(), download: `${sprite.name}.png` });
+    link.click();
+  };
+  return figure;
+}
+
+// Committed and redrawn versions side by side.
+function comparison() {
+  const changed = sprites.filter((s) => s.before);
+  if (!changed.length) return [];
+  const heading = Object.assign(document.createElement('h2'), { textContent: `개선 전 → 후 — ${changed.length}개` });
+  const row = Object.assign(document.createElement('div'), { className: 'row' });
+  row.append(...changed.map((s) => {
+    const paletteKey = GROUPS.find(([, pattern]) => pattern.test(s.name))[2];
+    const pair = Object.assign(document.createElement('div'), { className: 'pair' });
+    pair.append(card({ ...s, name: `${s.name} (전)`, data: s.before }, paletteKey), card({ ...s, name: `${s.name} (후)` }, paletteKey));
+    return pair;
+  }));
+  return [heading, row];
+}
+
+const DRAFT_TITLES = { original: '원본 (비교용)', a: '시안 A — 원본 정돈', a2: '시안 A2 — 윤곽선·그림자·이펙트 정돈', a3: '시안 A3 — 둥글고 귀엽게 (48×48)', b: '시안 B — 표정 강화', c: '시안 C — 큰 머리' };
+function draftRows() {
+  return drafts.flatMap(({ key, sprites: list }) => {
+    const heading = Object.assign(document.createElement('h2'), { textContent: DRAFT_TITLES[key] });
+    const row = Object.assign(document.createElement('div'), { className: 'row' });
+    // The original keeps its literal colors, as the card draws it today in HEAD.
+    row.append(...list.map((s) => card(s, key === 'original' ? 'lone_coder' : 'draft')));
+    return [heading, row];
+  });
+}
+
+function render() {
+  document.body.className = `${$('bg').value}${$('anim').checked ? ' idle' : ''}${$('zoom').value === 'card' ? ' card-view' : ''}`;
+  $('main').replaceChildren(...comparison(), ...GROUPS.flatMap(([title, pattern, paletteKey]) => {
+    const list = sprites.filter((s) => pattern.test(s.name));
+    if (!list.length) return [];
+    const heading = Object.assign(document.createElement('h2'), { textContent: `${title} — ${list.length}개` });
+    const row = Object.assign(document.createElement('div'), { className: 'row' });
+    row.append(...list.map((s) => card(s, paletteKey)));
+    return [heading, row];
+  }), ...draftRows());
+}
+
+document.querySelector('.controls').addEventListener('change', render);
+render();
+</script>
+</body>
+</html>

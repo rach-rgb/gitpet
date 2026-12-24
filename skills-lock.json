@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "pixel-art-studio": {
+      "commit": "f8c246635c4621a6c2b427833149afdc3dc3c719",
+      "computedHash": "5d5ea3c2dc2d6e84ce38cdafb0fbdf974961f62a97c329bef62bf8f9671dda23",
+      "skillPath": "SKILL.md",
+      "source": "Gamezxz/pixel-art-studio",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
